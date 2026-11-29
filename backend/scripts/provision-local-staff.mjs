@@ -7,7 +7,6 @@ import { databaseOptions } from "../.tmp/security-build/database/options.js";
 import { AuthUser } from "../.tmp/security-build/auth/auth.entities.js";
 import { provisionLocalStaff } from "../.tmp/security-build/auth/local-staff.js";
 import { authConfiguration } from "../.tmp/security-build/auth/auth.config.js";
-import { MailService } from "../.tmp/security-build/auth/mail.service.js";
 if (!process.stdin.isTTY || !process.stdout.isTTY || process.argv.length !== 2) {
   process.stderr.write(
     "Run locally in an interactive terminal (Git Bash: winpty node scripts/provision-local-staff.mjs). Do not pass identity/password arguments.\n",
@@ -96,12 +95,8 @@ try {
     expectedRole: existing?.role,
   });
   password = undefined;
-  if (result.verificationToken) {
-    await new MailService(config).send(email, "verify", result.verificationToken, "ar", "/staff");
-    result.verificationToken = null;
-  }
   process.stdout.write(
-    `Local staff change completed. Mandatory MFA enrollment/challenge is still required; no factor was granted. Email ${result.verified ? "explicitly verified for development" : "requires genuine verification; review the local capture privately or use resend"}. No password/token is printed or saved outside the existing private capture.\n`,
+    `Local staff change completed. Mandatory MFA enrollment/challenge is still required; no factor was granted. Email ${result.verified ? "explicitly verified for development" : "requires genuine verification; sign in and request a code on /verify-email"}. No password or code is printed.\n`,
   );
 } catch (error) {
   muted = false;

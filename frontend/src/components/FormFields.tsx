@@ -36,7 +36,7 @@ export function TextField({
         </small>
       )}
       {error && (
-        <small className="field-error" id={`${id}-error`}>
+        <small className="field-error" id={`${id}-error`} role="alert">
           {error}
         </small>
       )}

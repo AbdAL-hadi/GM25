@@ -1,4 +1,5 @@
 import { contentEntities } from "../content/content.entities.js";
+import { emailCodeEntities } from "../auth/email-code.entities.js";
 import { securityEntities } from "../security/security.entities.js";
 import { join } from "node:path";
 import type { DataSourceOptions } from "typeorm";
@@ -32,6 +33,7 @@ export function databaseOptions(env: Environment): DataSourceOptions {
     entities: [
       ...catalogEntities,
       ...authEntities,
+      ...emailCodeEntities,
       ...inquiryEntities,
       ...workflowEntities,
       ...contentEntities,

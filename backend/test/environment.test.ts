@@ -97,7 +97,7 @@ test("database options never synchronize or run migrations on startup", () => {
   assert.equal(options.dropSchema, false);
   assert.equal(options.migrationsRun, false);
   assert.equal(options.logging, false);
-  assert.equal((options.entities as unknown[]).length, 26);
+  assert.equal((options.entities as unknown[]).length, 29);
 });
 
 test("the real bootstrap exits on invalid configuration without leaking supplied values", () => {
@@ -137,6 +137,7 @@ test("production bootstrap fails closed without an external MFA key before liste
       INQUIRY_COMPANY_EMAIL: "sales@voic.example",
     };
     delete env.MFA_ENCRYPTION_KEY;
+    env.EMAIL_CODE_HMAC_KEY = Buffer.alloc(32, 1).toString("base64");
     delete env.STAFF_INQUIRY_WRITES;
     const result = spawnSync(
       process.execPath,

@@ -4,6 +4,46 @@ Inspected: 2026-11-29. Application baseline:
 `9c9c0310b74c3df34a10ad2828104bf9bc94e897` (`chore: import VOIC frontend baseline`).
 Repository: <https://github.com/Abo-AL-Yaseen/voic-platform>.
 
+## Customer email codes — 2026-11-29
+
+[Implementation, security contracts and Git Bash acceptance](email-codes.md) replace customer
+verification/recovery email links with eight-digit, ten-minute single-use codes, independent
+keyed verifiers, atomic five-failure budgets, account/IP limits and a 60-second resend cooldown.
+Recovery redemption creates a five-minute, session-bound HttpOnly reset authorization; reset
+retains the password policy, revokes account sessions and preserves staff MFA. The existing
+SMTP/Mailtrap sender/configuration, roles, inquiry verification requirement and CMS approval
+controls remain unchanged. Arabic/English code forms preserve the cream/olive identity and
+support paste, leading zeros, digit normalization and LTR codes.
+
+Backend unit tests pass 31/31; frontend 15/15; both typechecks and builds pass (backend output
+isolated under `.tmp/email-code-build`). Fresh disposable MySQL checks pass eight focused
+security groups, including legacy retirement, data preservation, invalid/expired/replayed/
+superseded/exhausted codes, concurrent issuance/redemption, mocked delivery failure and full
+scoped recovery. The full native auth/inquiry/staff/CMS suite passed, including both-language
+browser journeys, staff TOTP/recovery/audit, password-reset preservation of MFA, publication
+controls, inquiry ownership/concurrency and nine catalog browser tests. Auth form desktop/mobile
+screens and scoped axe checks passed; 12 synthetic email HTML renders (both purposes/locales
+at 320/390/1440px) and eight final current code-card layouts passed and screenshots were inspected.
+Automated tests use isolated data/capture/mocks, never real SMTP or development account writes.
+
+One clearly marked synthetic VOIC sample was submitted to the existing approved sandbox after
+successful verified STARTTLS/authentication. SMTP acceptance is evidenced; inbox receipt was
+not observed. No pending notification was replayed and no Mailtrap integration setting changed.
+Only the new private `EMAIL_CODE_HMAC_KEY` was initialized in ignored `.env`; other settings,
+database credentials and the MFA encryption key were retained.
+
+Native development records migration eight. A table-grant identifier error was corrected;
+the retry recognized the already-applied migration, granted CRUD only on the three new literal
+VOIC table names, and matched fingerprints of 27 existing tables. A regression probe intercepts
+administrator SQL and verifies retry scope, exact grants and absence of DDL/data writes.
+The final read-only check using the application account passed: eight migrations, correct new
+table access, no same-name grants outside VOIC and zero outstanding legacy link authorizations.
+Existing inquiry notifications remain seven `captured`, zero pending/sending; none were replayed.
+No API/mail worker was started for this native read check, and real accounts/CMS/MFA were not
+edited. User API/frontend servers remain running; the user must restart the backend in its
+existing terminal to load the new code and private key. Manual fitmind inbox acceptance remains
+unobserved; automated capture and SMTP acceptance do not substitute for it.
+
 ## Customer-facing copy and privacy — 2026-11-29
 
 Authorized copy work preserves the approved design, routes, roles, email-verification requirement,

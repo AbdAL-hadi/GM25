@@ -21,7 +21,7 @@ import { WORKFLOW_CONFIG } from "../.tmp/auth-build/inquiries/workflow.config.js
 import { InquiryNotifications } from "../.tmp/auth-build/inquiries/notifications.service.js";
 import { MailService } from "../.tmp/auth-build/auth/mail.service.js";
 import { CatalogTranslation } from "../.tmp/auth-build/catalog/catalog.entities.js";
-export async function checkStaffWorkflow({ app, source, base, front, password }) {
+export async function checkStaffWorkflow({ app, source, base, front, password, captured }) {
   const env = loadEnvironment();
   assert.equal(env.nodeEnv, "test");
   assert.match(env.dbDatabase, /^voic_test_[a-f0-9]{16}$/);
@@ -422,7 +422,7 @@ export async function checkStaffWorkflow({ app, source, base, front, password })
     } finally {
       await rollbackProbe.release();
     }
-    assert.equal(Number((await source.query("SELECT COUNT(*) n FROM voic_migrations"))[0].n), 7);
+    assert.equal(Number((await source.query("SELECT COUNT(*) n FROM voic_migrations"))[0].n), 8);
     const ordered = await source
       .getRepository(CustomerInquiry)
       .createQueryBuilder("i")
@@ -488,7 +488,18 @@ export async function checkStaffWorkflow({ app, source, base, front, password })
       { key: randomUUID(), revision: i.revision, type: "note", text: "unverified" },
       403,
     );
-    await promote.call("/auth/verification/confirm", { token: promoted.verificationToken });
+    await source.query(
+      "UPDATE auth_email_code_limits SET nextSendAt=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 1 SECOND) WHERE bucket IN (SELECT bucket FROM auth_email_codes WHERE userId=?)",
+      [before.id],
+    );
+    const challenge = await promote.call("/auth/verification/resend", {
+      email: before.email,
+      lang: "en",
+    });
+    await promote.call("/auth/verification/confirm", {
+      challengeId: challenge.challengeId,
+      code: captured(before.email, "verify").code,
+    });
     await completeStaff((...args) => promote.call(...args), before.email, password);
     assert.ok(
       (await source.getRepository(AuthUser).findOneByOrFail({ id: before.id })).emailVerifiedAt,

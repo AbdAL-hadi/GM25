@@ -1,12 +1,12 @@
 import { administrationLock, audit } from "../security/audit.js";
 import { preserveLastAdministrator } from "../security/administration.service.js";
 import * as argon2 from "argon2";
-import { randomUUID, randomBytes } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { isEmail } from "class-validator";
 import type { DataSource } from "typeorm";
 import type { Environment } from "../config/environment.js";
 import { AuthUser, AuthSession, AuthActionToken } from "./auth.entities.js";
-import { passwordOptions, hashToken } from "./auth.service.js";
+import { passwordOptions } from "./auth.service.js";
 export type LocalStaffInput = {
   mode: "create" | "promote";
   email: string;
@@ -102,17 +102,6 @@ export async function provisionLocalStaff(
       role: input.role,
       local: true,
     });
-    let verificationToken: string | null = null;
-    if (!user.emailVerifiedAt) {
-      verificationToken = randomBytes(32).toString("hex");
-      await m.insert(AuthActionToken, {
-        tokenHash: hashToken(verificationToken),
-        userId: user.id,
-        purpose: "verify",
-        expiresAt: new Date(Date.now() + 24 * 60 * 60_000),
-        consumedAt: null,
-      });
-    }
-    return { id: user.id, role: user.role, verified: !!user.emailVerifiedAt, verificationToken };
+    return { id: user.id, role: user.role, verified: !!user.emailVerifiedAt };
   });
 }

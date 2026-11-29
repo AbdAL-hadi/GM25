@@ -1,3 +1,6 @@
+import { randomBytes as testKeyBytes } from "node:crypto";
+process.env.EMAIL_CODE_HMAC_KEY = testKeyBytes(32).toString("base64");
+process.env.MFA_ENCRYPTION_KEY = testKeyBytes(32).toString("base64");
 import "reflect-metadata";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

@@ -17,6 +17,7 @@ export async function checkSecurity({ source, base, front, password, mailDir }) 
   const client = () => ({
     cookie: "",
     csrf: "",
+    resetCookie: "",
     id: "",
     email: "",
     async call(path, body, status = body === undefined ? 200 : 201) {
@@ -24,7 +25,7 @@ export async function checkSecurity({ source, base, front, password, mailDir }) 
         method: body === undefined ? "GET" : "POST",
         headers: {
           Origin: front,
-          Cookie: this.cookie,
+          Cookie: this.cookie + (this.resetCookie ? "; " + this.resetCookie : ""),
           ...(body === undefined
             ? {}
             : { "Content-Type": "application/json", "X-CSRF-Token": this.csrf }),
@@ -40,6 +41,8 @@ export async function checkSecurity({ source, base, front, password, mailDir }) 
       assert.equal(r.headers.get("cache-control"), "no-store");
       const cookie = r.headers.getSetCookie().find((c) => c.startsWith("voic_session="));
       if (cookie) this.cookie = cookie.split(";")[0];
+      const resetCookie = r.headers.getSetCookie().find((c) => c.startsWith("voic_reset="));
+      if (resetCookie) this.resetCookie = resetCookie.split(";")[0];
       const d = await r.json();
       this.csrf = d.csrfToken || d.session?.csrfToken || this.csrf;
       return d;
@@ -334,21 +337,20 @@ export async function checkSecurity({ source, base, front, password, mailDir }) 
       "SELECT secret FROM staff_mfa_factors WHERE userId=?",
       [editor.id],
     );
-    await guest.call("/auth/password/forgot", {
+    const recovery = await guest.call("/auth/password/forgot", {
       email: editor.email,
       lang: "en",
       returnTo: "/staff",
     });
-    let resetToken;
+    let code;
     for (const name of fs.readdirSync(mailDir)) {
-      const m = JSON.parse(fs.readFileSync(`${mailDir}/${name}`, "utf8"));
-      if (JSON.stringify(m.to).includes(editor.email) && m.text.includes("/reset-password")) {
-        const url = new URL(m.text.split("\n").find((x) => x.startsWith(front)));
-        resetToken = new URLSearchParams(url.hash.slice(1)).get("token");
-      }
+      const m = JSON.parse(fs.readFileSync(mailDir + "/" + name, "utf8"));
+      if (JSON.stringify(m.to).includes(editor.email) && m.subject.includes("Reset your password"))
+        code = m.text.match(/(?:^|\n)([0-9]{8})(?:\n|$)/)?.[1];
     }
-    assert.ok(resetToken);
-    await guest.call("/auth/password/reset", { token: resetToken, password });
+    assert.ok(code);
+    await guest.call("/auth/password/code", { challengeId: recovery.challengeId, code });
+    await guest.call("/auth/password/reset", { password });
     assert.deepEqual(
       await source.query("SELECT secret FROM staff_mfa_factors WHERE userId=?", [editor.id]),
       unchangedFactor,
@@ -417,8 +419,8 @@ export async function checkSecurity({ source, base, front, password, mailDir }) 
     for (const secret of [password, token, ...f.codes, f.secret]) assert.ok(!body.includes(secret));
     assert.ok(log.items.every((e) => e.requestId && e.actorRole));
     await survivor.call("/staff/audit?pageSize=51", undefined, 400);
-    await survivor.call("/staff/audit?from=2026-02-31T00:00:00Z",undefined,400);
-    await survivor.call("/staff/audit?actor=------------------------------------",undefined,400);
+    await survivor.call("/staff/audit?from=2026-02-31T00:00:00Z", undefined, 400);
+    await survivor.call("/staff/audit?actor=------------------------------------", undefined, 400);
     await survivor.call("/staff/audit?from=bad", undefined, 400);
     await survivor.call("/staff/audit?action=%27OR1=1", undefined, 400);
     fs.rmSync(".tmp/security-failure.json", { force: true });

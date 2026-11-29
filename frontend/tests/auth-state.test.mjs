@@ -14,6 +14,12 @@ async function load(file) {
   return module.exports;
 }
 const { safeInternalPath } = await load("utils/navigation.ts");
+const { normalizeEmailCode } = await load("utils/emailCode.ts");
+test("email code normalization preserves leading zeros and pasted Arabic, Persian and Western digits", () => {
+  assert.equal(normalizeEmailCode("٠۰ ١۱ ٢۲ ٣۳"), "00112233");
+  assert.equal(normalizeEmailCode("00 12\n34\t56"), "00123456");
+  assert.equal(normalizeEmailCode("12ab"), "12ab");
+});
 const { queryClient, clearPrivateQueries } = await load("services/queryClient.ts");
 const { inquiryKeys } = await load("hooks/inquiries/keys.ts");
 const { editorialKeys } = await load("hooks/editorial/keys.ts");

@@ -218,6 +218,41 @@ export function authFailure(error: unknown, lang: "ar" | "en") {
     "code" in error.details
       ? error.details.code
       : "";
+  const codeMessages: Record<string, [string, string]> = {
+    EMAIL_CODE_INVALID: [
+      "الرمز غير صحيح أو غير متاح في هذه الجلسة. راجعه أو اطلب رمزًا جديدًا.",
+      "The code is incorrect or unavailable in this session. Check it or request a new code.",
+    ],
+    EMAIL_CODE_EXPIRED: [
+      "انتهت صلاحية الرمز. اطلب رمزًا جديدًا.",
+      "This code expired. Request a new code.",
+    ],
+    EMAIL_CODE_USED: [
+      "استُخدم هذا الرمز سابقًا. اطلب رمزًا جديدًا عند الحاجة.",
+      "This code was already used. Request a new code if needed.",
+    ],
+    EMAIL_CODE_SUPERSEDED: [
+      "استُبدل هذا الرمز. استخدم أحدث رمز وصلك.",
+      "This code was replaced. Use the latest code you received.",
+    ],
+    EMAIL_CODE_EXHAUSTED: [
+      "بلغت الحد الأقصى للمحاولات. انتظر 15 دقيقة ثم اطلب رمزًا جديدًا.",
+      "The attempt limit was reached. Wait 15 minutes, then request a new code.",
+    ],
+    EMAIL_CODE_COOLDOWN: [
+      "انتظر دقيقة بين طلبات إرسال الرمز.",
+      "Wait one minute between code requests.",
+    ],
+    EMAIL_CODE_SEND_LIMIT: [
+      "بلغت حد إرسال الرموز. انتظر 15 دقيقة ثم حاول مجددًا.",
+      "The code request limit was reached. Wait 15 minutes and try again.",
+    ],
+    RESET_AUTH_INVALID: [
+      "انتهت صلاحية إذن الاستعادة أو لم يعد متاحًا. اطلب رمز استعادة جديدًا.",
+      "Reset authorization expired or is unavailable. Request a new recovery code.",
+    ],
+  };
+  if (typeof code === "string" && codeMessages[code]) return codeMessages[code][ar ? 0 : 1];
   if (code === "TOKEN_EXPIRED")
     return ar ? "انتهت صلاحية الرابط. اطلب رابطًا جديدًا." : "This link expired. Request a new link.";
   if (code === "TOKEN_USED")
@@ -236,10 +271,7 @@ export function authFailure(error: unknown, lang: "ar" | "en") {
     return ar
       ? "تعذّر تسجيل الدخول أو انتهت الجلسة. راجع البيانات وسجّل الدخول."
       : "Sign-in failed or the session expired. Check your details and sign in.";
-  if (status === 400)
-    return ar
-      ? "راجع الحقول. قد يكون الرابط غير صالح أو منتهيًا أو مستخدمًا سابقًا."
-      : "Check the fields. The link may be invalid, expired or already used.";
+  if (status === 400) return ar ? "راجع الحقول وحاول مجددًا." : "Check the fields and try again.";
   if (status === 403)
     return ar
       ? "تعذّر تأكيد الطلب. أعد تحميل الصفحة وحاول مجددًا."

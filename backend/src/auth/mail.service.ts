@@ -2,7 +2,8 @@ import { Inject, Injectable } from "@nestjs/common";
 import nodemailer from "nodemailer";
 import { mkdir, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { AUTH_CONFIG, safeReturnPath, type AuthConfig } from "./auth.config.js";
+import { AUTH_CONFIG, type AuthConfig } from "./auth.config.js";
+import { emailCodeMessage } from "./email-code.template.js";
 
 @Injectable()
 export class MailService {
@@ -33,45 +34,14 @@ export class MailService {
       transport.close();
     }
   }
-  async send(
-    to: string,
-    purpose: "verify" | "reset",
-    token: string,
-    lang = "ar",
-    returnTo?: string,
-  ) {
-    const link = new URL(
-      purpose === "verify" ? "/verify-email" : "/reset-password",
-      this.config.appUrl,
-    );
-    link.searchParams.set("lang", lang === "en" ? "en" : "ar");
-    link.searchParams.set("returnTo", safeReturnPath(returnTo));
-    link.hash = new URLSearchParams({ token }).toString();
-    const ar = lang !== "en";
-    const subject =
-      purpose === "verify"
-        ? ar
-          ? "VOIC: تأكيد البريد الإلكتروني"
-          : "VOIC: verify your email"
-        : ar
-          ? "VOIC: استعادة كلمة المرور"
-          : "VOIC: reset your password";
-    const message = {
-      from: this.config.from,
-      to,
-      subject,
-      text: `${subject}\n${link.href}\n${ar ? "إذا لم تطلب هذه الرسالة فتجاهلها." : "If you did not request this message, ignore it."}`,
-    };
-    try {
-      await this.deliver(message);
-    } catch {
-      process.stderr.write('{"event":"auth_mail_failed"}\n');
-    }
+  async sendCode(to: string, purpose: "verify" | "reset", code: string, lang = "ar") {
+    return this.deliver({ to, ...emailCodeMessage(purpose, code, lang) });
   }
   async deliver(message: {
     to: string;
     subject: string;
     text: string;
+    html?: string;
     messageId?: string;
     from?: string;
   }) {

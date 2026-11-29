@@ -1,5 +1,9 @@
 # Combined manual acceptance — Git Bash
 
+تحديث 2026-11-29: خطوات روابط تأكيد البريد واستعادة كلمة المرور القديمة استُبدلت
+بـ[مسار الرموز الحالي](email-codes.md#manual-acceptance): ثمانية أرقام، عشر دقائق، ثم إذن
+استعادة لخمس دقائق. تبقى بقية اختبارات الأدوار والاستفسارات وMFA كما هي.
+
 For the approved local Mailtrap mode, first follow [fitmind setup and account acceptance](mailtrap-sandbox.md).
 Use its sandbox inbox instead of captured JSON for email steps below. Existing staff accounts
 retain MFA; the capture-only bootstrap tool below is not a Mailtrap provisioning command.

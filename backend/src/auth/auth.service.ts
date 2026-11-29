@@ -13,7 +13,7 @@ import type { Request, Response } from "express";
 import { DATABASE_SOURCE, DatabaseService } from "../database/database.service.js";
 import { AuthUser, AuthSession, AuthActionToken, type Role } from "./auth.entities.js";
 import { AUTH_CONFIG, type AuthConfig } from "./auth.config.js";
-import { MailService } from "./mail.service.js";
+import { EmailCodeService } from "./email-code.service.js";
 import { AuthRateLimit } from "./rate-limit.js";
 import { StaffFactor } from "../security/security.entities.js";
 import { hasPermission, permissionMatrix, type Permission } from "../security/permissions.js";
@@ -58,7 +58,7 @@ export class AuthService {
     @Inject(DATABASE_SOURCE) private readonly source: DataSource,
     private readonly database: DatabaseService,
     @Inject(AUTH_CONFIG) private readonly config: AuthConfig,
-    private readonly mail: MailService,
+    private readonly codes: EmailCodeService,
     private readonly limits: AuthRateLimit,
   ) {
     this.cookieName = config.production ? "__Host-voic_session" : "voic_session";
@@ -255,27 +255,14 @@ export class AuthService {
       phone: dto.phone?.trim() || null,
     };
   }
-  private async issue(manager: EntityManager, userId: string, purpose: "verify" | "reset") {
-    const token = randomBytes(32).toString("hex");
-    await manager.delete(AuthActionToken, { userId, purpose });
-    await manager.insert(AuthActionToken, {
-      tokenHash: hashToken(token),
-      userId,
-      purpose,
-      expiresAt: new Date(Date.now() + (purpose === "verify" ? 24 * 60 : 30) * 60_000),
-      consumedAt: null,
-    });
-    return token;
-  }
   async register(req: AuthRequest, dto: RegisterDto) {
     const email = emailIdentity(dto.email);
     await this.rate(req, "register", email, 10, 5);
     const profile = this.profile(dto);
     const passwordHash = await argon2.hash(dto.password, passwordOptions);
     const id = randomUUID();
-    let token: string;
     try {
-      token = await this.source.transaction(async (manager) => {
+      await this.source.transaction(async (manager) => {
         await manager.insert(AuthUser, {
           id,
           email,
@@ -286,7 +273,6 @@ export class AuthService {
           securityVersion: 0,
           createdAt: new Date(),
         });
-        return this.issue(manager, id, "verify");
       });
     } catch (error) {
       if (
@@ -295,11 +281,10 @@ export class AuthService {
         "driverError" in error &&
         (error.driverError as { code?: string }).code === "ER_DUP_ENTRY"
       )
-        return { accepted: true };
+        return this.codes.request(req, email, "verify", dto.lang, dto.returnTo);
       throw error;
     }
-    await this.mail.send(email, "verify", token, dto.lang, dto.returnTo);
-    return { accepted: true };
+    return this.codes.request(req, email, "verify", dto.lang, dto.returnTo);
   }
   async login(req: AuthRequest, res: Response, dto: LoginDto) {
     const email = emailIdentity(dto.email);
@@ -332,80 +317,10 @@ export class AuthService {
     return { ok: true };
   }
   async requestMail(req: AuthRequest, dto: EmailDto, purpose: "verify" | "reset") {
-    const email = emailIdentity(dto.email);
-    await this.rate(req, purpose, email, 10, 3);
-    const found = await this.source.getRepository(AuthUser).findOneBy({ email });
-    if (found) {
-      const token = await this.source.transaction(async (manager) => {
-        const user = await this.userQuery(manager, found.id).setLock("pessimistic_write").getOne();
-        if (!user || (purpose === "verify" && user.emailVerifiedAt)) return null;
-        return this.issue(manager, user.id, purpose);
-      });
-      if (token) await this.mail.send(email, purpose, token, dto.lang, dto.returnTo);
-    }
-    return { accepted: true };
-  }
-  private async consume(
-    token: string,
-    purpose: "verify" | "reset",
-    action: (manager: EntityManager, user: AuthUser) => Promise<void>,
-  ) {
-    const tokenHash = hashToken(token);
-    const found = await this.source
-      .getRepository(AuthActionToken)
-      .findOneBy({ tokenHash, purpose });
-    if (!found) throw new BadRequestException({ code: "TOKEN_INVALID" });
-    await this.source.transaction(async (manager) => {
-      const user = await this.userQuery(manager, found.userId)
-        .setLock("pessimistic_write")
-        .getOne();
-      if (!user) throw new BadRequestException();
-      const consumed = await manager
-        .getRepository(AuthActionToken)
-        .createQueryBuilder()
-        .update()
-        .set({ consumedAt: new Date() })
-        .where(
-          "tokenHash = :tokenHash AND purpose = :purpose AND consumedAt IS NULL AND expiresAt > :now",
-          { tokenHash, purpose, now: new Date() },
-        )
-        .execute();
-      if (consumed.affected !== 1) {
-        const state = await manager.findOneBy(AuthActionToken, { tokenHash, purpose });
-        throw new BadRequestException({
-          code: state?.consumedAt
-            ? "TOKEN_USED"
-            : state && state.expiresAt.getTime() <= Date.now()
-              ? "TOKEN_EXPIRED"
-              : "TOKEN_INVALID",
-        });
-      }
-      await action(manager, user);
-    });
-  }
-  async verify(req: AuthRequest, token: string) {
-    await this.limits.take("verify-token", req.ip || req.socket.remoteAddress || "unknown", 30);
-    await this.consume(token, "verify", async (manager, user) => {
-      await manager.update(AuthUser, { id: user.id }, { emailVerifiedAt: new Date() });
-    });
-    return { ok: true };
+    return this.codes.request(req, emailIdentity(dto.email), purpose, dto.lang, dto.returnTo);
   }
   async reset(req: AuthRequest, dto: ResetDto) {
-    await this.limits.take("reset-token", req.ip || req.socket.remoteAddress || "unknown", 10);
-    const passwordHash = await argon2.hash(dto.password, passwordOptions);
-    await this.consume(dto.token, "reset", async (manager, user) => {
-      await manager.update(
-        AuthUser,
-        { id: user.id },
-        { passwordHash, securityVersion: user.securityVersion + 1 },
-      );
-      await manager.delete(AuthSession, { userId: user.id });
-      await manager.update(
-        AuthActionToken,
-        { userId: user.id, purpose: "reset" },
-        { consumedAt: new Date() },
-      );
-    });
+    await this.codes.reset(req, () => argon2.hash(dto.password, passwordOptions));
     return { ok: true };
   }
   profileRead(req: AuthRequest) {
@@ -452,6 +367,7 @@ export class AuthService {
       );
       await manager.delete(AuthSession, { userId: user.id });
       await manager.delete(AuthActionToken, { userId: user.id, purpose: "reset" });
+      await this.codes.invalidate(manager, user.id);
     });
     res.clearCookie(this.cookieName, {
       httpOnly: true,

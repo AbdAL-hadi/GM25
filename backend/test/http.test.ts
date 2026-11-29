@@ -12,6 +12,7 @@ import { DATABASE_SOURCE } from "../src/database/database.service.js";
 import { configureHttp } from "../src/http/configure-http.js";
 import { randomBytes } from "node:crypto";
 import { MFA_KEY } from "../src/security/mfa.service.js";
+import { EMAIL_CODE_KEY } from "../src/auth/email-code.crypto.js";
 
 class ProbeDto {
   @IsString() @MinLength(2) name!: string;
@@ -66,6 +67,8 @@ before(async () => {
     .overrideProvider(DATABASE_SOURCE)
     .useValue(source)
     .overrideProvider(MFA_KEY)
+    .useValue(randomBytes(32))
+    .overrideProvider(EMAIL_CODE_KEY)
     .useValue(randomBytes(32))
     .compile();
   app = module.createNestApplication<NestExpressApplication>({ bodyParser: false, logger: false });

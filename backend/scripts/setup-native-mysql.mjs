@@ -29,6 +29,7 @@ const authTest = [
   "--content-test",
   "--administration-test",
   "--release-test",
+  "--email-code-test",
 ].includes(process.argv.slice(2).join(" "));
 const testOnly = authTest || catalogTest || process.argv.slice(2).join(" ") === "--test-only";
 if (process.argv.length > 2 && !testOnly) {
@@ -238,7 +239,8 @@ try {
       stopping = true;
     };
     process.on("SIGINT", stop);
-    const until = Date.now() + (releaseTest ? 120 : 45) * 60_000;
+    const until =
+      Date.now() + (releaseTest || process.argv[2] === "--email-code-test" ? 120 : 45) * 60_000;
     try {
       while (!stopping && Date.now() < until) {
         await new Promise((resolve) => setTimeout(resolve, 500));
@@ -301,7 +303,23 @@ try {
           }
           continue;
         }
-        if (command.action !== "run") continue;
+        if (command.action === "apply-email-codes") {
+          try {
+            const { applyNativeEmailCodes } = await import(
+              `./native-email-code-administration.mjs?attempt=${Date.now()}`
+            );
+            await applyNativeEmailCodes(admin, {
+              local: parseEnv(fs.readFileSync(".env", "utf8")),
+              grantTarget,
+            });
+          } catch {
+            process.stderr.write(
+              "Email-code migration apply stopped; inspect safe evidence. No reset or rollback attempted.\n",
+            );
+          }
+          continue;
+        }
+        if (!["run", "run-email-codes"].includes(command.action)) continue;
         // Restore DDL only on this invocation's disposable database for a corrected rerun.
         await admin.query(
           `GRANT ALL PRIVILEGES ON \`${grantTarget(testName)}\`.* TO '${testName}'@'localhost'`,
@@ -314,9 +332,16 @@ try {
             "-p",
             "tsconfig.json",
             "--outDir",
-            ".tmp/auth-build",
+            command.action === "run-email-codes" ? ".tmp/email-code-build" : ".tmp/auth-build",
           ]);
-          run(["scripts/check-auth.mjs"], testOverrides);
+          run(
+            [
+              command.action === "run-email-codes"
+                ? "scripts/check-email-codes.mjs"
+                : "scripts/check-auth.mjs",
+            ],
+            testOverrides,
+          );
           passed = true;
         } catch {
           process.stderr.write(

@@ -34,7 +34,7 @@ export class ApiErrorFilter implements ExceptionFilter {
       "INTERNAL_ERROR",
       "The request could not be completed.",
     ];
-    if ([400, 409, 403].includes(statusCode) && exception instanceof HttpException) {
+    if ([400, 409, 403, 429].includes(statusCode) && exception instanceof HttpException) {
       const detail = exception.getResponse();
       if (
         typeof detail === "object" &&
@@ -44,6 +44,14 @@ export class ApiErrorFilter implements ExceptionFilter {
           "TOKEN_INVALID",
           "TOKEN_EXPIRED",
           "TOKEN_USED",
+          "EMAIL_CODE_INVALID",
+          "EMAIL_CODE_EXPIRED",
+          "EMAIL_CODE_USED",
+          "EMAIL_CODE_SUPERSEDED",
+          "EMAIL_CODE_EXHAUSTED",
+          "EMAIL_CODE_COOLDOWN",
+          "EMAIL_CODE_SEND_LIMIT",
+          "RESET_AUTH_INVALID",
           "INVALID_CURRENT_PASSWORD",
           "INQUIRY_UNAVAILABLE",
           "INQUIRY_FIELDS",
@@ -79,7 +87,8 @@ export class ApiErrorFilter implements ExceptionFilter {
         code = String(detail.code);
     }
     response.setHeader("Cache-Control", "no-store");
-    if (statusCode === 429) response.setHeader("Retry-After", "900");
+    if (statusCode === 429)
+      response.setHeader("Retry-After", code === "EMAIL_CODE_COOLDOWN" ? "60" : "900");
     response
       .status(statusCode)
       .json({ statusCode, code, message, requestId: response.getHeader("X-Request-Id") });

@@ -128,8 +128,17 @@ export async function checkInquiries({ app, source, base, front, password, captu
   assert.equal(d.items[0].quantity, 12);
   assert.equal((await a.call(`/${d.id}`)).fields.notes, fields.notes);
   await a.call(`/${d.id}/submit`, { key: randomUUID(), revision: d.revision }, 403);
-  for (const cl of [a, b])
-    await cl.auth("verification/confirm", { token: captured(cl.email, "verify").token });
+  for (const cl of [a, b]) {
+    await source.query(
+      "UPDATE auth_email_code_limits SET nextSendAt=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 1 SECOND) WHERE bucket IN (SELECT bucket FROM auth_email_codes WHERE userId=?)",
+      [cl.id],
+    );
+    const challenge = await cl.auth("verification/resend", { email: cl.email, lang: "en" });
+    await cl.auth("verification/confirm", {
+      challengeId: challenge.challengeId,
+      code: captured(cl.email, "verify").code,
+    });
+  }
   await b.call(`/${d.id}/submit`, { key: randomUUID(), revision: d.revision }, 404);
   const initialRevision = d.revision;
   const concurrentEdits = await Promise.all([save({}, [200, 409]), save({}, [200, 409])]);

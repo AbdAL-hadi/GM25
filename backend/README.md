@@ -197,8 +197,10 @@ on Unix. Graceful shutdown requires the process manager to deliver supported sig
 
 ## Explicit migrations
 
-The current application has seven explicit migrations, ending with
-`OperationalLimits1795611600000`; the last adds the shared production limiter table.
+The current application has eight explicit migrations, ending with
+`EmailCodes1795942800000`; it adds keyed customer verification/recovery codes and retires
+historical email-link authority. See [email-code operation](../docs/email-codes.md) for the
+independent private key, guarded native migration and Git Bash commands.
 `synchronize`, `dropSchema` and `migrationsRun` are all false. Startup never applies migrations.
 `voic_migrations` records operator-run migrations. Inspect the target before applying changes;
 never test rollback on development. Full DDL/import behavior is in [the catalog guide](../docs/catalog-implementation.md).

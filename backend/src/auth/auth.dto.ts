@@ -8,6 +8,8 @@ import {
   MaxLength,
   ValidateIf,
 } from "class-validator";
+import { Transform } from "class-transformer";
+import { normalizeEmailCode } from "./email-code.crypto.js";
 export class ProfileDto {
   @IsString() @Length(1, 100) @Matches(/\S/) name!: string;
   @IsIn(["individual", "company"]) kind!: "individual" | "company";
@@ -41,10 +43,16 @@ export class LoginDto {
   @IsEmail({ allow_utf8_local_part: false }) @MaxLength(254) email!: string;
   @IsString() @Length(1, 128) password!: string;
 }
-export class TokenDto {
-  @IsString() @Matches(/^[a-f0-9]{64}$/) token!: string;
+export class ChallengeIdDto {
+  @IsString() @Matches(/^[a-f0-9]{64}$/) challengeId!: string;
 }
-export class ResetDto extends TokenDto {
+export class EmailCodeDto extends ChallengeIdDto {
+  @Transform(({ value }) => normalizeEmailCode(value))
+  @IsString()
+  @Matches(/^[0-9]{8}$/)
+  code!: string;
+}
+export class ResetDto {
   @IsString() @Length(15, 128) password!: string;
 }
 export class ChangePasswordDto {

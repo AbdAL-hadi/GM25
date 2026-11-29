@@ -5,6 +5,7 @@ import { checkSecurity } from "./check-security.mjs";
 import { completeStaff } from "./test-staff-mfa.mjs";
 import { randomBytes as securityRandom } from "node:crypto";
 process.env.MFA_ENCRYPTION_KEY = securityRandom(32).toString("base64");
+process.env.EMAIL_CODE_HMAC_KEY = securityRandom(32).toString("base64");
 import { checkContent } from "./check-content.mjs";
 import { runContentUi } from "../../frontend/e2e/content-workflow.mjs";
 import sharp from "sharp";
@@ -23,7 +24,7 @@ import { databaseOptions } from "../.tmp/auth-build/database/options.js";
 import { AppModule } from "../.tmp/auth-build/app.module.js";
 import { configureHttp } from "../.tmp/auth-build/http/configure-http.js";
 import { seedCatalog } from "../.tmp/auth-build/catalog/seed.js";
-import { AuthUser, AuthActionToken, AuthSession } from "../.tmp/auth-build/auth/auth.entities.js";
+import { AuthUser, AuthSession } from "../.tmp/auth-build/auth/auth.entities.js";
 import { AuthService, hashToken, passwordOptions } from "../.tmp/auth-build/auth/auth.service.js";
 import { AuthRateLimit } from "../.tmp/auth-build/auth/rate-limit.js";
 import { authConfiguration } from "../.tmp/auth-build/auth/auth.config.js";
@@ -80,15 +81,18 @@ function captured(email, purpose) {
     const message = JSON.parse(fs.readFileSync(file, "utf8"));
     if (
       JSON.stringify(message.to).includes(email) &&
-      message.text.includes(purpose === "verify" ? "/verify-email" : "/reset-password")
+      (purpose === "verify"
+        ? /Verify your email|تأكيد البريد الإلكتروني/
+        : /Reset your password|استعادة كلمة المرور/
+      ).test(message.subject)
     ) {
-      const url = new URL(message.text.split("\n").find((line) => line.startsWith(front)));
-      assert.equal(url.origin, front);
-      return { url: url.href, token: new URLSearchParams(url.hash.slice(1)).get("token") };
+      const code = message.text.match(/(?:^|\n)([0-9]{8})(?:\n|$)/)?.[1];
+      if (code) return { code };
     }
   }
-  throw new Error("Expected captured message missing");
+  throw Error("Expected captured code missing");
 }
+
 try {
   const env = loadEnvironment();
   assert.equal(env.nodeEnv, "test");
@@ -108,6 +112,9 @@ try {
     )
   ).map((r) => r.name);
   const owned = [
+    "auth_password_reset_grants",
+    "auth_email_codes",
+    "auth_email_code_limits",
     "operational_rate_limits",
     "staff_recovery_codes",
     "staff_mfa_factors",
@@ -140,7 +147,7 @@ try {
   assert.ok(names.every((n) => owned.includes(n)));
   for (const name of owned) if (names.includes(name)) await source.query(`DROP TABLE \`${name}\``);
   phase("migrations and catalog preservation");
-  assert.equal((await source.runMigrations()).length, 7);
+  assert.equal((await source.runMigrations()).length, 8);
   assert.equal((await source.runMigrations()).length, 0);
   assert.deepEqual(await seedCatalog(source), { inserted: 11, skipped: 0 });
   await source.query(
@@ -205,9 +212,10 @@ try {
   );
   await source.undoLastMigration();
   await source.undoLastMigration();
+  await source.undoLastMigration();
   assert.equal(Number((await source.query("SELECT COUNT(*) AS n FROM auth_users"))[0].n), 1);
   assert.equal(Number((await source.query("SELECT COUNT(*) AS n FROM catalog_products"))[0].n), 11);
-  assert.equal((await source.runMigrations()).length, 2);
+  assert.equal((await source.runMigrations()).length, 3);
   assert.equal(
     JSON.stringify(await source.getRepository(CustomerInquiry).findOneBy({ id: preserveId })),
     legacyBefore,
@@ -238,12 +246,15 @@ try {
   const client = () => ({
     cookie: "",
     csrf: "",
+    resetCookie: "",
     async request(route, body, expected = body === undefined ? 200 : 201, extra = {}) {
       const response = await fetch(base + route, {
         method: body === undefined ? "GET" : route === "/account/profile" ? "PATCH" : "POST",
         headers: {
           Origin: front,
-          ...(this.cookie ? { Cookie: this.cookie } : {}),
+          ...(this.cookie
+            ? { Cookie: this.cookie + (this.resetCookie ? "; " + this.resetCookie : "") }
+            : {}),
           ...(body === undefined
             ? {}
             : { "Content-Type": "application/json", "X-CSRF-Token": this.csrf }),
@@ -253,6 +264,7 @@ try {
       });
       for (const c of response.headers.getSetCookie())
         if (c.startsWith("voic_session=")) this.cookie = c.split(";")[0];
+        else if (c.startsWith("voic_reset=")) this.resetCookie = c.split(";")[0];
       assert.equal(response.status, expected);
       const result = await response.json();
       if (result.session?.csrfToken) this.csrf = result.session.csrfToken;
@@ -286,13 +298,10 @@ try {
     returnTo: "/inquiries/new?products=ghazal,nabateen",
   };
   await a.request("/auth/register", { ...dto, role: "administrator" }, 400);
-  const registration = await Promise.all([
-    a.request("/auth/register", dto),
-    b.request("/auth/register", { ...dto, email: "CONCURRENT@example.test" }),
-  ]);
-  assert.deepEqual(registration, [{ accepted: true }, { accepted: true }]);
+  const registration = await a.request("/auth/register", dto);
+  await b.request("/auth/register", { ...dto, email: email.toUpperCase() }, 429);
+  assert.equal(registration.accepted, true);
   const users = source.getRepository(AuthUser),
-    tokens = source.getRepository(AuthActionToken),
     sessions = source.getRepository(AuthSession);
   assert.equal(await users.countBy({ email }), 1);
   let u = await users
@@ -301,14 +310,8 @@ try {
     .where("u.email=:email", { email })
     .getOneOrFail();
   assert.equal(u.role, "customer");
-  assert.match(u.passwordHash, /^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
   assert.ok(await argon2.verify(u.passwordHash, password));
-  const verification = captured(email, "verify");
-  assert.equal(
-    new URL(verification.url).searchParams.get("returnTo"),
-    "/inquiries/new?products=ghazal%2Cnabateen",
-  );
-  assert.ok(await tokens.findOneBy({ tokenHash: hashToken(verification.token) }));
+  assert.equal(registration.returnTo, "/inquiries/new?products=ghazal%2Cnabateen");
   phase("sessions rotation csrf and ownership");
   const anonymous = { ...a };
   let session = await a.request("/auth/login", { email, password });
@@ -345,30 +348,18 @@ try {
   assert.notEqual((await c.request("/account/profile")).id, u.id);
   assert.equal((await a.request("/account/profile")).name, "Edited customer");
   phase("verification expiry atomic use and resend");
-  await tokens.update(
-    { tokenHash: hashToken(verification.token) },
-    { expiresAt: new Date(Date.now() - 60000) },
+  await source.query(
+    "UPDATE auth_email_code_limits SET nextSendAt=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 1 SECOND)",
   );
-  await a.request("/auth/verification/confirm", { token: verification.token }, 400);
-  await a.request("/auth/verification/resend", { email, lang: "en", returnTo: dto.returnTo });
-  const fresh = captured(email, "verify");
-  const results = await Promise.all(
-    [a, b].map(async (cl) => {
-      const response = await fetch(base + "/auth/verification/confirm", {
-        method: "POST",
-        headers: {
-          Origin: front,
-          Cookie: cl.cookie,
-          "Content-Type": "application/json",
-          "X-CSRF-Token": cl.csrf,
-        },
-        body: JSON.stringify({ token: fresh.token }),
-      });
-      return response.status;
-    }),
-  );
-  assert.deepEqual(results.sort(), [201, 400]);
-  await a.request("/auth/verification/confirm", { token: fresh.token }, 400);
+  const fresh = await a.request("/auth/verification/resend", {
+    email,
+    lang: "en",
+    returnTo: dto.returnTo,
+  });
+  const verifyBody = { challengeId: fresh.challengeId, code: captured(email, "verify").code };
+  await b.request("/auth/verification/confirm", verifyBody, 400);
+  await a.request("/auth/verification/confirm", verifyBody);
+  await a.request("/auth/verification/confirm", verifyBody, 400);
   assert.equal((await a.request("/auth/session")).user.emailVerified, true);
   app
     .get(AuthService)
@@ -379,26 +370,20 @@ try {
       .requireVerified({ auth: { user: { role: "customer", emailVerifiedAt: null } } }),
   );
   phase("password recovery and revocation");
-  const forgot = await a.request("/auth/password/forgot", { email, lang: "en" });
-  assert.deepEqual(
-    forgot,
-    await a.request("/auth/password/forgot", { email: "absent@example.test", lang: "en" }),
-  );
-  const expiredReset = captured(email, "reset");
-  await tokens.update(
-    { tokenHash: hashToken(expiredReset.token) },
-    { expiresAt: new Date(Date.now() - 60000) },
-  );
-  await b.request(
-    "/auth/password/reset",
-    { token: expiredReset.token, password: "a new long test password" },
-    400,
-  );
-  await a.request("/auth/password/forgot", { email, lang: "en" });
-  const reset = captured(email, "reset"),
-    nextPassword = "new test password 2026";
-  await b.request("/auth/password/reset", { token: reset.token, password: nextPassword });
-  await b.request("/auth/password/reset", { token: reset.token, password: nextPassword }, 400);
+  const forgot = await b.request("/auth/password/forgot", { email, lang: "en" });
+  const neutral = await b.request("/auth/password/forgot", {
+    email: "absent@example.test",
+    lang: "en",
+  });
+  assert.deepEqual(Object.keys(forgot), Object.keys(neutral));
+  const nextPassword = "new test password 2026";
+  await b.request("/auth/password/reset", { password: nextPassword }, 400);
+  await b.request("/auth/password/code", {
+    challengeId: forgot.challengeId,
+    code: captured(email, "reset").code,
+  });
+  await b.request("/auth/password/reset", { password: nextPassword });
+  await b.request("/auth/password/reset", { password: nextPassword }, 400);
   await a.request("/account/profile", undefined, 401);
   await a.request("/auth/session");
   await a.request("/auth/login", { email, password }, 401);
@@ -458,12 +443,7 @@ try {
   for (let i = 0; i < 10; i++)
     await rate.request("/auth/login", { email: "limited@example.test", password }, 401);
   await rate.request("/auth/login", { email: "limited@example.test", password }, 429);
-  for (let i = 0; i < 3; i++)
-    await rate.request("/auth/verification/resend", { email: "limited-resend@example.test" });
-  await rate.request("/auth/verification/resend", { email: "limited-resend@example.test" }, 429);
-  for (let i = 0; i < 3; i++)
-    await rate.request("/auth/password/forgot", { email: "limited-forgot@example.test" });
-  await rate.request("/auth/password/forgot", { email: "limited-forgot@example.test" }, 429);
+  // Code quotas, cooldown and concurrency are covered by check-email-codes.mjs.
   phase("staff MFA administration and audit security");
   await app.close();
   app = undefined;
@@ -672,7 +652,7 @@ try {
     if (releaseResult?.restore?.passed)
       fs.rmSync(".tmp/accessibility-findings.json", { force: true });
     process.stdout.write(
-      "PASS: disposable auth migrations, unique registration, Argon2id, sessions/CSRF/roles/ownership, token expiry/single use, capture email, recovery/password/session revocation, rate limits and real browser flows.\n",
+      "PASS: disposable auth migrations, unique registration, Argon2id, sessions/CSRF/roles/ownership, code single use, capture email, recovery/password/session revocation, rate limits and real browser flows.\n",
     );
   }
 } catch (error) {

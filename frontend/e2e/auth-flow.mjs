@@ -4,6 +4,7 @@ import { randomBytes, createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { chromium } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 
 // Called only by the guarded disposable native checker. No external SMTP, no console
 // output of URLs/tokens, and no authentication writes to the development database.
@@ -24,13 +25,40 @@ export async function runAuthUi({
     for (const lang of ["en", "ar"]) {
       const context = await browser.newContext({
         baseURL: front,
-        viewport: { width: 390, height: 844 },
+        viewport: { width: 390, height: 900 },
       });
       const page = await context.newPage();
       debugPage = page;
       page.setDefaultTimeout(12000);
       const ar = lang === "ar",
         t = (en, arabic) => (ar ? arabic : en);
+      async function responsive(name) {
+        for (const width of [390, 1440]) {
+          await page.setViewportSize({ width, height: 900 });
+          assert.equal(
+            await page.evaluate(() => document.documentElement.scrollWidth > innerWidth),
+            false,
+          );
+          const input = page.locator(".email-code-input");
+          if (await input.count()) {
+            assert.equal(await input.getAttribute("dir"), "ltr");
+            assert.equal(await input.getAttribute("autocomplete"), "one-time-code");
+            await input.focus();
+            assert.equal(await input.evaluate((el) => el === document.activeElement), true);
+          }
+          const accessibility = await new AxeBuilder({ page }).include(".auth-page").analyze();
+          assert.equal(
+            accessibility.violations.length,
+            0,
+            `Auth accessibility at ${name}/${lang}/${width}`,
+          );
+          await page.screenshot({
+            path: `.tmp/email-code-${name}-${lang}-${width}.png`,
+            fullPage: true,
+          });
+        }
+        await page.setViewportSize({ width: 390, height: 900 });
+      }
       const email = `ui-${lang}-${randomBytes(5).toString("hex")}@example.test`;
       const returnTo = "/inquiries/new?products=ghazal,nabateen";
       await page.goto(`/products?lang=${lang}`);
@@ -45,6 +73,7 @@ export async function runAuthUi({
       assert.ok(publicCount > 0);
       step = "registration";
       await page.goto(`/register?lang=${lang}&returnTo=${encodeURIComponent(returnTo)}`);
+      await responsive("register");
       await page.getByLabel(t("Full name", "الاسم الكامل"), { exact: true }).fill("UI customer");
       if (ar) await page.getByText("شركة", { exact: true }).click();
       if (ar) await page.getByLabel("اسم الشركة", { exact: true }).fill("Test company");
@@ -59,14 +88,29 @@ export async function runAuthUi({
         .click();
       await page.waitForURL(/verify-email/);
       const verification = captured(email, "verify");
-      assert.ok(verification.url.includes("products"));
-      await page.goto(verification.url);
+      assert.ok(new URL(page.url()).searchParams.get("returnTo").includes("products"));
       await page.reload();
+      await page.locator(".email-code-input").waitFor();
+      await responsive("verification");
+      const entered = ar
+        ? verification.code.replace(/[0-9]/g, (d) => String.fromCharCode(0x660 + Number(d)))
+        : verification.code;
+      await page.locator(".email-code-input").evaluate((input, value) => {
+        const transfer = new DataTransfer();
+        transfer.setData("text", value.slice(0, 4) + " " + value.slice(4));
+        input.dispatchEvent(
+          new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: transfer }),
+        );
+      }, entered);
+      assert.equal(await page.locator(".email-code-input").inputValue(), verification.code);
       await page
         .getByRole("button", { name: t("Confirm email", "تأكيد البريد الإلكتروني"), exact: true })
         .click();
       await page
-        .getByRole("heading", { name: t("Email verified", "تم التحقق من البريد"), exact: true })
+        .getByRole("heading", {
+          name: t("Email verified", "تم تأكيد البريد الإلكتروني"),
+          exact: true,
+        })
         .waitFor();
       await page.getByRole("link", { name: t("Continue", "متابعة"), exact: true }).click();
       await page.waitForURL(/login/);
@@ -139,23 +183,28 @@ export async function runAuthUi({
       // Recovery is delivered through captured development mail and remains reloadable.
       step = "recovery";
       await page.goto(`/forgot-password?lang=${lang}`);
+      await responsive("forgot");
       await page.getByLabel(t("Email", "البريد الإلكتروني"), { exact: true }).fill(email);
       await page
-        .getByRole("button", { name: t("Request recovery link", "طلب رابط الاستعادة"), exact: true })
+        .getByRole("button", { name: t("Request recovery code", "طلب رمز الاستعادة"), exact: true })
         .click();
-      await page
-        .getByText(
-          t(
-            "If the email has an account, recovery instructions will be sent.",
-            "إن كان البريد مرتبطًا بحساب فستصلك تعليمات الاستعادة.",
-          ),
-          { exact: true },
-        )
-        .waitFor();
+      await page.waitForURL(/reset-password/);
       const reset = captured(email, "reset");
-      await page.goto(reset.url);
       await page.reload();
+      await page.locator(".email-code-input").waitFor();
+      await responsive("recovery");
+      await page
+        .getByLabel(t("8-digit code", "الرمز المكوّن من 8 أرقام"), { exact: true })
+        .fill(reset.code);
+      await page
+        .getByRole("button", {
+          name: t("Confirm recovery code", "تأكيد رمز الاستعادة"),
+          exact: true,
+        })
+        .click();
       const newPassword = "another long UI password 2026";
+      await page.getByLabel(t("New password", "كلمة المرور الجديدة"), { exact: true }).waitFor();
+      await responsive("new-password");
       await page
         .getByLabel(t("New password", "كلمة المرور الجديدة"), { exact: true })
         .fill(newPassword);
@@ -249,19 +298,23 @@ export async function runAuthUi({
         ),
         "ghazal,nabateen",
       );
-      await page.getByText(t("Not verified yet", "لم يتم التحقق بعد"), { exact: true }).waitFor();
       await page
         .getByRole("button", {
-          name: t("Resend verification email", "إعادة إرسال رسالة التحقق"),
+          name: t("Request verification code", "طلب رمز التأكيد"),
+          exact: true,
+        })
+        .waitFor();
+      await page
+        .getByRole("button", {
+          name: t("Request verification code", "طلب رمز التأكيد"),
           exact: true,
         })
         .click();
+      // This account was just registered in this same quota window. Resending cannot
+      // bypass the shared server cooldown, even after the login rotated its session.
       await page
         .getByText(
-          t(
-            "Request accepted. Check your email if the account is eligible.",
-            "تم قبول الطلب. تحقق من بريدك إن كان الحساب مؤهلًا.",
-          ),
+          t("Wait one minute between code requests.", "انتظر دقيقة بين طلبات إرسال الرمز."),
           { exact: true },
         )
         .waitFor();
@@ -292,7 +345,7 @@ export async function runAuthUi({
         await source.getRepository(AuthUser).update({ id: employee.id }, { role: "customer" });
       }
       await context.close();
-      checked.push(lang);
+      checked.push(`${lang}-390/1440`);
     }
     step = "pending failure and token states";
     const failureContext = await browser.newContext({ baseURL: front });
@@ -314,31 +367,35 @@ export async function runAuthUi({
       },
     });
     assert.equal(created.status(), 201);
-    const expired = captured(email, "verify");
-    await source.query("UPDATE auth_action_tokens SET expiresAt = ? WHERE tokenHash = ?", [
+    const expired = captured(email, "verify"),
+      challenge = await created.json();
+    const codeUrl = "/verify-email?lang=en&challenge=" + challenge.challengeId;
+    await source.query("UPDATE auth_email_codes SET expiresAt=? WHERE id=?", [
       new Date(Date.now() - 60000),
-      createHash("sha256").update(expired.token).digest("hex"),
+      challenge.challengeId,
     ]);
-    await page.goto(expired.url);
-    await page.getByRole("button", { name: "Confirm email", exact: true }).click();
-    await page.getByText("This link expired. Request a new link.", { exact: true }).waitFor();
-    await page.getByLabel("Email", { exact: true }).fill(email);
-    await page.getByRole("button", { name: "Resend verification email", exact: true }).click();
-    await page
-      .getByText("Request accepted. Check your email if the account is eligible.", { exact: true })
-      .waitFor();
+    await page.goto(codeUrl);
+    await page.getByText("This code expired. Request a new code.", { exact: true }).waitFor();
+    await source.query(
+      "UPDATE auth_email_code_limits SET nextSendAt=DATE_SUB(UTC_TIMESTAMP(3),INTERVAL 1 SECOND) WHERE bucket=(SELECT bucket FROM auth_email_codes WHERE id=?)",
+      [challenge.challengeId],
+    );
+    await page.reload();
+    await page.getByRole("button", { name: "Resend code", exact: true }).click();
+    await page.waitForURL((url) => url.searchParams.get("challenge") !== challenge.challengeId);
     const fresh = captured(email, "verify");
-    await page.goto(fresh.url);
+    await page.getByLabel("8-digit code", { exact: true }).fill(fresh.code);
     await page.getByRole("button", { name: "Confirm email", exact: true }).click();
     await page.getByRole("heading", { name: "Email verified", exact: true }).waitFor();
     await page.reload();
+    await page.getByLabel("8-digit code", { exact: true }).fill(fresh.code);
     await page.getByRole("button", { name: "Confirm email", exact: true }).click();
     await page
-      .getByText("This link was already used. Request a new link if needed.", { exact: true })
+      .getByText("This code was already used. Request a new code if needed.", { exact: true })
       .waitFor();
-    await page.goto(`/verify-email?lang=en#token=${"0".repeat(64)}`);
-    await page.getByRole("button", { name: "Confirm email", exact: true }).click();
-    await page.getByText("This link is invalid. Request a new link.", { exact: true }).waitFor();
+    await page.goto("/verify-email?lang=en#token=" + "0".repeat(64));
+    await page.getByRole("button", { name: "Request verification code", exact: true }).waitFor();
+    assert.equal(new URL(page.url()).hash, "");
     await page.goto("/login?lang=en");
     await page.getByLabel("Email", { exact: true }).fill(email);
     await page.getByLabel("Password", { exact: true }).fill(password);
@@ -374,7 +431,7 @@ export async function runAuthUi({
         body: JSON.stringify({ code: "TOO_MANY_REQUESTS" }),
       }),
     );
-    await page.getByRole("button", { name: "Request recovery link", exact: true }).click();
+    await page.getByRole("button", { name: "Request recovery code", exact: true }).click();
     await page
       .getByText("Too many requests. Wait 15 minutes and try again.", { exact: true })
       .waitFor();
@@ -383,7 +440,7 @@ export async function runAuthUi({
       passed: true,
       locales: checked,
       flows:
-        "registration, capture verification/reload, sign-in/redirect/selection, profile/save/reload, logout/private cache cancellation, capture recovery/reset/reload, password change, role restriction/staff redirect, expiry, account switching, mobile RTL/LTR, pending, service failure/recovery, expired/used/invalid tokens, rate-limit feedback",
+        "registration, capture verification/reload, sign-in/redirect/selection, profile/save/reload, logout/private cache cancellation, capture recovery/reset/reload, password change, role restriction/staff redirect, expiry, account switching, mobile RTL/LTR, pending, service failure/recovery, expired/used codes and retired legacy links, rate-limit feedback",
     };
   } catch (error) {
     const detail = String(error?.message || "UI verification failed")

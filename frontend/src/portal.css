@@ -248,6 +248,22 @@
   display: grid;
   gap: 18px;
 }
+.auth-page.auth-code-page {
+  grid-template-columns: minmax(0, 560px);
+  justify-content: center;
+  align-content: center;
+  gap: 28px;
+}
+.auth-code-page .auth-intro { text-align: center; }
+.auth-code-page .auth-intro h1 { font-size: clamp(27px, 4vw, 38px); }
+.auth-code-page .email-code-input {
+  text-align: center;
+  letter-spacing: 0.2em;
+  font-size: clamp(22px, 5vw, 30px);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  width: 100%;
+}
 .stack-form .button {
   width: 100%;
 }

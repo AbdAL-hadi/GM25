@@ -1,3 +1,6 @@
+import { randomBytes as testKeyBytes } from "node:crypto";
+process.env.EMAIL_CODE_HMAC_KEY = testKeyBytes(32).toString("base64");
+process.env.MFA_ENCRYPTION_KEY = testKeyBytes(32).toString("base64");
 import "reflect-metadata";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -34,7 +37,7 @@ try {
   );
   assert.equal(Number(before.n), 0, "Disposable database must start empty");
   stage = "migration and repeatable import";
-  assert.equal((await source.runMigrations()).length, 7);
+  assert.equal((await source.runMigrations()).length, 8);
   assert.equal((await source.runMigrations()).length, 0);
   assert.deepEqual(await seedCatalog(source), { inserted: 11, skipped: 0 });
   assert.deepEqual(await seedCatalog(source), { inserted: 0, skipped: 11 });
@@ -208,12 +211,12 @@ try {
   await app.close();
   app = undefined;
   stage = "rollback and restoration on disposable database";
-  for (let i = 0; i < 7; i++) await source.undoLastMigration();
+  for (let i = 0; i < 8; i++) await source.undoLastMigration();
   const [remaining] = await source.query(
     "SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name LIKE 'catalog%'",
   );
   assert.equal(Number(remaining.n), 0);
-  assert.equal((await source.runMigrations()).length, 7);
+  assert.equal((await source.runMigrations()).length, 8);
   await seedCatalog(source);
   assert.deepEqual(await snapshot(), originalSnapshot);
   const restored = await source

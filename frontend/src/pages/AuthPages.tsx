@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import AppLink from "../components/AppLink";
 import { ErrorSummary, PasswordField, TextField } from "../components/FormFields";
-import { StatusBadge } from "../components/Feedback";
+import { EmailCodeEntry } from "../components/EmailCodeEntry";
+import { useEmailChallenge } from "../hooks/auth/emailCodes";
 import { msg, withLang, type Lang } from "../i18n";
 import { safeInternalPath } from "../utils/navigation";
 
@@ -36,13 +37,15 @@ function AuthShell({
   title,
   description,
   children,
+  centered = false,
 }: {
   title: string;
   description?: string;
   children: React.ReactNode;
+  centered?: boolean;
 }) {
   return (
-    <main className="auth-page section-pad">
+    <main className={`auth-page section-pad${centered ? " auth-code-page" : ""}`}>
       <section className="auth-intro">
         <p className="eyebrow">VOIC</p>
         <h1>{title}</h1>
@@ -192,7 +195,7 @@ export function RegisterPage({ lang, go, search = "" }: AuthPageProps) {
     }
     setErrors([]);
     try {
-      await mutation.mutateAsync({
+      const challenge = await mutation.mutateAsync({
         name: values.name,
         kind,
         company: kind === "company" ? values.company : undefined,
@@ -204,7 +207,7 @@ export function RegisterPage({ lang, go, search = "" }: AuthPageProps) {
         returnTo,
       });
       setValues({ ...values, password: "", confirm: "" });
-      go(withLang(contextPath("/verify-email", returnTo), lang));
+      go(withLang(challengePath("/verify-email", challenge), lang));
     } catch {}
   }
   return (
@@ -308,101 +311,108 @@ export function RegisterPage({ lang, go, search = "" }: AuthPageProps) {
     </AuthShell>
   );
 }
-function linkToken() {
-  return new URLSearchParams(window.location.hash.slice(1)).get("token") || "";
-}
-function useLinkToken() {
-  const [token, setToken] = useState(linkToken);
+const challengePath = (route: string, challenge: authService.EmailChallenge) =>
+  contextPath(route, challenge.returnTo) + "&challenge=" + challenge.challengeId;
+function useChallengeId(search: string) {
+  const id = new URLSearchParams(search).get("challenge") || "";
   useEffect(() => {
-    const update = () => setToken(linkToken());
-    window.addEventListener("hashchange", update);
-    window.addEventListener("popstate", update);
-    return () => {
-      window.removeEventListener("hashchange", update);
-      window.removeEventListener("popstate", update);
-    };
+    // Legacy links are retired server-side. Remove their fragment without reading its value.
+    if (window.location.hash)
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
   }, []);
-  return token;
+  return /^[a-f0-9]{64}$/.test(id) ? id : "";
 }
 export function VerifyEmailPage({ lang, go, search = "" }: AuthPageProps) {
   const auth = useAuth(),
-    verify = useAuthAction(authService.confirmVerification, true),
-    resend = useAuthAction(authService.resendVerification);
-  const [email, setEmail] = useState(""),
-    token = useLinkToken();
+    id = useChallengeId(search),
+    challenge = useEmailChallenge(id);
+  const verify = useAuthAction(authService.confirmVerification, true);
+  const request = useAuthAction(authService.resendVerification);
+  const [email, setEmail] = useState("");
+  const returnTo = returnPath(search);
+  const verified = verify.isSuccess || auth.session?.user?.emailVerified;
   useEffect(() => {
     verify.reset();
-    resend.reset();
-  }, [token]);
-  const returnTo = returnPath(search),
-    verified = verify.isSuccess || (!token && auth.session?.user?.emailVerified);
+  }, [id]);
   return (
     <AuthShell
+      centered
       title={
         verified
-          ? text(lang, "تم التحقق من البريد", "Email verified")
-          : text(lang, "تحقق من بريدك للمتابعة", "Verify your email to continue")
+          ? text(lang, "تم تأكيد البريد الإلكتروني", "Email verified")
+          : text(lang, "تأكيد البريد الإلكتروني", "Verify your email")
       }
-      description={text(
-        lang,
-        "افتح رابط التأكيد في بريدك للتمكن من إرسال استفسارات التوريد. يمكنك التصفح وتسجيل الدخول قبل التأكيد.",
-        "Open the verification link in your email to submit supply inquiries. You can browse and sign in before verification.",
-      )}
+      description={
+        verified
+          ? undefined
+          : text(
+              lang,
+              "أدخل الرمز الذي يصلك بالبريد لتتمكن من إرسال استفسارات التوريد.",
+              "Enter your emailed code to submit supply inquiries.",
+            )
+      }
     >
-      <StatusBadge
-        status={verified ? "success" : "warning"}
-        label={
-          verified
-            ? text(lang, "تم التحقق", "Verified")
-            : text(lang, "لم يتم التحقق بعد", "Not verified yet")
-        }
-      />
-      <TokenFeedback
-        error={verify.error || resend.error}
-        lang={lang}
-        success={
-          resend.isSuccess
-            ? text(
-                lang,
-                "تم استلام طلبك. إذا كان الحساب بحاجة إلى التأكيد، فستصلك رسالة على بريده.",
-                "Request received. If the account needs verification, a message will be sent to its email.",
-              )
-            : undefined
-        }
-      />
-      {token && !verified && (
-        <button
-          className="button button-primary"
-          disabled={verify.isPending}
-          onClick={() => verify.mutate(token)}
-        >
-          {verify.isPending
-            ? text(lang, "جارٍ التحقق…", "Verifying…")
-            : text(lang, "تأكيد البريد الإلكتروني", "Confirm email")}
-        </button>
-      )}
-      {!verified && (
-        <form
-          className="stack-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!resend.isPending)
-              resend.mutate({ email: auth.session?.user?.email || email, lang, returnTo });
-          }}
-        >
-          {!auth.session?.user && (
-            <TextField
-              label={text(lang, "البريد الإلكتروني", "Email")}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              type="email"
-              required
-            />
+      {verified ? (
+        <p role="status">
+          {text(
+            lang,
+            "تم تأكيد بريدك. يمكنك المتابعة.",
+            "Your email is verified. You can continue.",
           )}
-          <button className="button button-secondary" disabled={resend.isPending}>
-            {text(lang, "إعادة إرسال رسالة التحقق", "Resend verification email")}
-          </button>
-        </form>
+        </p>
+      ) : (
+        <>
+          <TokenFeedback error={request.error || challenge.error} lang={lang} />
+          {id && challenge.isFetching && (
+            <p role="status">{text(lang, "جارٍ التحميل…", "Loading…")}</p>
+          )}
+          {challenge.data?.purpose === "verify" ? (
+            <EmailCodeEntry
+              key={id}
+              challenge={challenge.data}
+              lang={lang}
+              pending={verify.isPending}
+              error={verify.error}
+              confirm={async (code) => {
+                await verify.mutateAsync({ challengeId: id, code });
+              }}
+              replaced={(next) => go(withLang(challengePath("/verify-email", next), lang))}
+            />
+          ) : (
+            <form
+              className="stack-form"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (request.isPending) return;
+                try {
+                  const next = await request.mutateAsync({
+                    email: auth.session?.user?.email || email.trim(),
+                    lang,
+                    returnTo,
+                  });
+                  go(withLang(challengePath("/verify-email", next), lang));
+                } catch {}
+              }}
+            >
+              {!auth.session?.user && (
+                <TextField
+                  label={text(lang, "البريد الإلكتروني", "Email")}
+                  type="email"
+                  autoComplete="email"
+                  required
+                  maxLength={254}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              )}
+              <button className="button button-primary" disabled={request.isPending}>
+                {request.isPending
+                  ? text(lang, "جارٍ الطلب…", "Requesting…")
+                  : text(lang, "طلب رمز التأكيد", "Request verification code")}
+              </button>
+            </form>
+          )}
+        </>
       )}
       <AppLink
         className="text-link"
@@ -411,11 +421,7 @@ export function VerifyEmailPage({ lang, go, search = "" }: AuthPageProps) {
       >
         {verified
           ? text(lang, "متابعة", "Continue")
-          : text(
-              lang,
-              "تسجيل الدخول أو المتابعة دون تأكيد",
-              "Sign in or continue without verification",
-            )}
+          : text(lang, "العودة إلى الحساب", "Back to account")}
       </AppLink>
     </AuthShell>
   );
@@ -426,43 +432,39 @@ export function ForgotPasswordPage({ lang, go, search = "" }: AuthPageProps) {
     returnTo = returnPath(search);
   return (
     <AuthShell
+      centered
       title={text(lang, "استعادة كلمة المرور", "Recover your password")}
       description={text(
         lang,
-        "أدخل البريد الإلكتروني الذي استخدمته لإنشاء حسابك لطلب رابط استعادة كلمة المرور.",
-        "Enter the email you used to create your account to request a password recovery link.",
+        "أدخل بريد حسابك لطلب رمز استعادة. إن كان مرتبطًا بحساب مؤهل، فستصلك رسالة بالرمز.",
+        "Enter your account email to request a recovery code. If it belongs to an eligible account, a code will be emailed to you.",
       )}
     >
-      <TokenFeedback
-        error={recovery.error}
-        lang={lang}
-        success={
-          recovery.isSuccess
-            ? text(
-                lang,
-                "إن كان البريد مرتبطًا بحساب فستصلك تعليمات الاستعادة.",
-                "If the email has an account, recovery instructions will be sent.",
-              )
-            : undefined
-        }
-      />
+      <TokenFeedback error={recovery.error} lang={lang} />
       <form
         className="stack-form"
-        onSubmit={(e) => {
+        onSubmit={async (e) => {
           e.preventDefault();
-          if (!recovery.isPending) recovery.mutate({ email: email.trim(), lang, returnTo });
+          if (recovery.isPending) return;
+          try {
+            const next = await recovery.mutateAsync({ email: email.trim(), lang, returnTo });
+            go(withLang(challengePath("/reset-password", next), lang));
+          } catch {}
         }}
       >
         <TextField
           label={text(lang, "البريد الإلكتروني", "Email")}
           type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          autoComplete="email"
           required
           maxLength={254}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
         />
         <button className="button button-primary" disabled={recovery.isPending}>
-          {text(lang, "طلب رابط الاستعادة", "Request recovery link")}
+          {recovery.isPending
+            ? text(lang, "جارٍ الطلب…", "Requesting…")
+            : text(lang, "طلب رمز الاستعادة", "Request recovery code")}
         </button>
       </form>
       <AppLink className="text-link" go={go} href={withLang(contextPath("/login", returnTo), lang)}>
@@ -472,46 +474,51 @@ export function ForgotPasswordPage({ lang, go, search = "" }: AuthPageProps) {
   );
 }
 export function ResetPasswordPage({ lang, go, search = "" }: AuthPageProps) {
-  const reset = useAuthAction(authService.resetPassword),
-    token = useLinkToken(),
+  const id = useChallengeId(search),
+    challenge = useEmailChallenge(id),
+    returnTo = returnPath(search);
+  const authorize = useAuthAction(authService.confirmRecoveryCode),
+    reset = useAuthAction(authService.resetPassword);
+  const [authorized, setAuthorized] = useState(false),
     [password, setPassword] = useState(""),
     [confirm, setConfirm] = useState(""),
     [errors, setErrors] = useState<string[]>([]);
   useEffect(() => {
-    reset.reset();
+    setAuthorized(false);
     setPassword("");
     setConfirm("");
     setErrors([]);
-  }, [token]);
-  const returnTo = returnPath(search);
+    authorize.reset();
+    reset.reset();
+  }, [id]);
   return (
     <AuthShell
+      centered
       title={text(lang, "إعادة تعيين كلمة المرور", "Reset password")}
-      description={passHint(lang)}
+      description={
+        authorized
+          ? passHint(lang)
+          : text(
+              lang,
+              "أدخل رمز الاستعادة، ثم اختر كلمة مرور جديدة.",
+              "Enter your recovery code, then choose a new password.",
+            )
+      }
     >
       <ErrorSummary title={text(lang, "راجع البيانات", "Check your details")} errors={errors} />
-      <TokenFeedback
-        error={reset.error}
-        lang={lang}
-        success={
-          reset.isSuccess
-            ? text(
-                lang,
-                "تم تغيير كلمة المرور وإبطال الجلسات السابقة. سجّل الدخول مجددًا.",
-                "Password reset. Previous sessions were revoked. Sign in again.",
-              )
-            : undefined
-        }
-      />
-      {!token && (
-        <p role="alert">
-          {text(lang, "الرابط غير صالح. اطلب رابطًا جديدًا.", "Invalid link. Request a new link.")}
+      <TokenFeedback error={reset.error || challenge.error} lang={lang} />
+      {reset.isSuccess ? (
+        <p role="status">
+          {text(
+            lang,
+            "تم تغيير كلمة المرور وإبطال الجلسات السابقة. سجّل الدخول مجددًا.",
+            "Password reset. Previous sessions were revoked. Sign in again.",
+          )}
         </p>
-      )}
-      {!reset.isSuccess && token && (
+      ) : authorized ? (
         <form
           className="stack-form"
-          onSubmit={(e) => {
+          onSubmit={async (e) => {
             e.preventDefault();
             if (reset.isPending) return;
             if (password !== confirm) {
@@ -519,18 +526,21 @@ export function ResetPasswordPage({ lang, go, search = "" }: AuthPageProps) {
               return;
             }
             setErrors([]);
-            reset.mutate(
-              { token, password },
-              {
-                onSuccess: () => {
-                  setPassword("");
-                  setConfirm("");
-                  void authRefresh();
-                },
-              },
-            );
+            try {
+              await reset.mutateAsync({ password });
+              setPassword("");
+              setConfirm("");
+              window.dispatchEvent(new Event("voic:session-expired"));
+            } catch {}
           }}
         >
+          <p className="form-hint">
+            {text(
+              lang,
+              "احفظ كلمة المرور خلال 5 دقائق من تأكيد الرمز.",
+              "Save your password within 5 minutes of confirming the code.",
+            )}
+          </p>
           <PasswordField
             lang={lang}
             label={text(lang, "كلمة المرور الجديدة", "New password")}
@@ -552,9 +562,35 @@ export function ResetPasswordPage({ lang, go, search = "" }: AuthPageProps) {
             maxLength={128}
           />
           <button className="button button-primary" disabled={reset.isPending}>
-            {text(lang, "حفظ كلمة المرور", "Save password")}
+            {reset.isPending
+              ? text(lang, "جارٍ الحفظ…", "Saving…")
+              : text(lang, "حفظ كلمة المرور", "Save password")}
           </button>
         </form>
+      ) : challenge.data?.purpose === "reset" ? (
+        <EmailCodeEntry
+          key={id}
+          challenge={challenge.data}
+          lang={lang}
+          pending={authorize.isPending}
+          error={authorize.error}
+          confirm={async (code) => {
+            await authorize.mutateAsync({ challengeId: id, code });
+            setAuthorized(true);
+            authorize.reset();
+          }}
+          replaced={(next) => go(withLang(challengePath("/reset-password", next), lang))}
+        />
+      ) : (
+        <p>
+          {id && challenge.isFetching
+            ? text(lang, "جارٍ التحميل…", "Loading…")
+            : text(
+                lang,
+                "اطلب رمز استعادة جديدًا للمتابعة.",
+                "Request a new recovery code to continue.",
+              )}
+        </p>
       )}
       <AppLink
         className="text-link"
@@ -566,13 +602,10 @@ export function ResetPasswordPage({ lang, go, search = "" }: AuthPageProps) {
       >
         {reset.isSuccess
           ? text(lang, "تسجيل الدخول", "Sign in")
-          : text(lang, "طلب رابط جديد", "Request a new link")}
+          : text(lang, "طلب رمز استعادة جديد", "Request a new recovery code")}
       </AppLink>
     </AuthShell>
   );
-  async function authRefresh() {
-    window.dispatchEvent(new Event("voic:session-expired"));
-  }
 }
 
 export function MfaChallenge({ lang }: { lang: Lang }) {

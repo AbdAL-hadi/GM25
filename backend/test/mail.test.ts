@@ -95,23 +95,24 @@ test("SMTP check propagates failure and closes transport; capture cannot claim S
   assert.equal(closed, 1);
 });
 
-test("verification/reset links retain the local frontend origin and fragment tokens with SMTP", async (t) => {
-  const messages: { subject: string; text: string }[] = [];
+test("verification and recovery emails carry distinct branded bilingual codes and no token links", async (t) => {
+  const messages: { subject: string; text: string; html: string }[] = [];
   t.mock.method(nodemailer, "createTransport", () => ({
-    async sendMail(message: { subject: string; text: string }) {
+    async sendMail(message: { subject: string; text: string; html: string }) {
       messages.push(message);
     },
     close() {},
   }));
   const mail = new MailService(config);
-  await mail.send("test@voic.test", "verify", "unit-test-token", "ar");
-  await mail.send("test@voic.test", "reset", "unit-test-token", "en");
+  await mail.sendCode("test@voic.test", "verify", "00123456", "ar");
+  await mail.sendCode("test@voic.test", "reset", "00876543", "en");
   assert.equal(messages.length, 2);
-  for (const [index, route] of ["/verify-email", "/reset-password"].entries()) {
-    const link = new URL(messages[index]!.text.split("\n")[1]!);
-    assert.equal(link.origin, "http://127.0.0.1:8443");
-    assert.equal(link.pathname, route);
-    assert.equal(link.searchParams.has("token"), false);
-    assert.equal(link.hash, "#token=unit-test-token");
+  assert.match(messages[0]!.text, /\n00123456\n/);
+  assert.match(messages[1]!.text, /\n00876543\n/);
+  assert.match(messages[0]!.html, /<html lang="ar" dir="rtl">/);
+  assert.match(messages[1]!.html, /<html lang="en" dir="ltr">/);
+  for (const message of messages) {
+    assert.match(message.html, /dir="ltr"/);
+    assert.ok(!/https?:|token=|Fitmind|Laravel|development/i.test(message.text + message.html));
   }
 });
