@@ -53,7 +53,7 @@ privacy text. Public draft/legal-editorial labels are removed from the frontend;
 editorial draft/review/publication controls and production/legal approval gates are unchanged.
 Future baseline content is updated separately from the authenticated update of existing CMS data.
 
-Read-only inspection covered 35 stored CMS documents. The existing privacy page was version 1,
+Initial read-only inspection covered 35 stored CMS documents. The privacy page was version 1,
 with matching draft/published bodies and `approvalScope=development`; the other 34 documents,
 including unrelated unpublished edits, are retained. The first reported operator failure happened
 before any CMS save: no privacy-copy-result.json existed and a fresh CMS inspection still found
@@ -69,10 +69,28 @@ password/MFA stages, rotated cookies/CSRF, save/review/development-publication, 
 fields and logout. This fixture is not evidence of a write to the actual CMS.
 Chrome reviewed 84 route/locale/viewport combinations at 390/1440px: public/auth pages use live
 content; customer account/profile/security/inquiry views use isolated mocked read responses with
-zero writes. Copy/RTL/LTR/overflow checks passed outside the four privacy views that still need
-the stored CMS update. Screenshots were inspected. Genuine administrator application of the
-privacy revision and its final four live views remain pending local authentication; no claim is
-made that changing the baseline fixed the existing stored page.
+zero writes. The other 80 copy/RTL/LTR/overflow views passed then; four privacy views were pending
+the stored CMS update. That pending step is now closed with fresh evidence below; the earlier
+baseline change alone was not treated as a fix to the existing stored page.
+
+Privacy completion (2026-11-29): the local operator evidence records successful save, review
+and publication, version 1 → 4, with no production/legal approval. Read-only CMS inspection
+confirms the published 14 bilingual fields match the authorized replacement, draft equals
+published, no review is pending, the old published revision remains and all other 34 documents
+(including unrelated unpublished edits) match the previous snapshot. Scope remains `development`.
+
+Four final live Chrome views passed: Arabic RTL/English LTR at 390/1440px. Public CMS responses
+were HTTP 200 and actual displayed text matched all six sections, titles and current contact
+email. No public draft/development wording, unresolved placeholders, horizontal overflow or
+JavaScript errors were found; the locale-preserving contact link supports keyboard focus.
+All four screenshots were inspected. Only anonymous-session bootstrap was isolated to prevent
+new session records; published content was live, with no CMS mocking or write requests.
+The ignored copy QA record now combines the original 80 results with these four fresh checks:
+84 completed, zero pending. Runtime evidence/screenshots remain ignored; no source, account,
+environment, server or CMS publication controls were changed by this completion. Earlier unit/
+type/build results are retained as historical checks, not reported as rerun for this docs-only
+follow-up. Retention, request handling, legal review and production approval decisions remain
+internal and unresolved in [the copy guide](customer-copy.md).
 
 ## Mailtrap sandbox and login cleanup — 2026-11-29
 
