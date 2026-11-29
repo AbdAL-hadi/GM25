@@ -154,8 +154,8 @@ export function inquiryFailure(error: unknown, lang: "ar" | "en") {
       : "Check name, destination, company, products, quantities or packaging requirements.";
   if (error instanceof ApiError && error.status === 409)
     return ar
-      ? "تغير السجل أو استُخدم مفتاح الإرسال. أعد تحميل الاستفسار وتحقق من حالته قبل المتابعة."
-      : "The record changed or the submission key was used. Reload the inquiry and check its state before continuing.";
+      ? "تغير الاستفسار أو جرت معالجته بالفعل. أعد تحميله وتحقق من حالته قبل المتابعة."
+      : "The inquiry changed or was already processed. Reload it and check its status before continuing.";
   if (error instanceof ApiError && error.status === 404)
     return ar ? "الاستفسار غير موجود في حسابك." : "This inquiry was not found in your account.";
   if (error instanceof ApiError && error.status === 401)

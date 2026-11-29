@@ -261,8 +261,8 @@ export default function App() {
                                       })
                                     : path === "/privacy"
                                       ? msg(lang, {
-                                          ar: "الخصوصية",
-                                          en: "Privacy",
+                                          ar: "سياسة الخصوصية",
+                                          en: "Privacy Policy",
                                         })
                                       : pick(lang, "صفحة غير موجودة", "Page not found");
     document.title = `${routeTitle} | VOIC`;
@@ -758,7 +758,7 @@ function SiteFooter({ lang, go }: { lang: Lang; go: (href: string) => void }) {
           </AppLink>
           <span>|</span>
           <AppLink href={withLang("/privacy", lang)} go={go}>
-            {msg(lang, { ar: "الخصوصية", en: "Privacy" })}
+            {msg(lang, { ar: "سياسة الخصوصية", en: "Privacy Policy" })}
           </AppLink>
         </div>
         <p>© {content.texts["text-38"][lang]}</p>

@@ -1,0 +1,37 @@
+{
+  "text-80": { "ar": "الجهة المسؤولة والتواصل", "en": "Company and contact details" },
+  "text-81": {
+    "ar": "شركة مصانع الزيوت النباتية، المنطقة الصناعية الشرقية، نابلس، فلسطين. لطلبات الخصوصية والاستفسارات: {{email}}.",
+    "en": "Vegetable Oil Industries Co., Eastern Industrial Area, Nablus, Palestine. For privacy requests and questions: {{email}}."
+  },
+  "text-82": { "ar": "بيانات الحساب والاستفسارات", "en": "Account and inquiry information" },
+  "text-83": {
+    "ar": "عند إنشاء حساب، نحفظ اسمك وبريدك الإلكتروني ونوع الحساب والدولة، واسم الشركة لحسابات الشركات ورقم الهاتف إن أضفته. تتضمن استفسارات التوريد المنتجات والعبوات والكميات والوجهة وبيانات التواصل والملاحظات والرسائل التي ترسلها. نحفظ أيضًا سجلات الجلسات والتحقق اللازمة لأمان الحساب.",
+    "en": "When you create an account, we store your name, email, account type and country, along with the company name for company accounts and a phone number if provided. Supply inquiries include products, packages, quantities, destination, contact details, notes and messages you send. We also store session and verification records needed for account security."
+  },
+  "text-84": { "ar": "كيف نستخدم بياناتك", "en": "How we use your information" },
+  "text-85": {
+    "ar": "نستخدم هذه البيانات لإدارة حسابك، وتأكيد بريدك واستعادة كلمة المرور، وحفظ استفسارات التوريد ومراجعتها ومتابعتها، والتواصل معك بشأنها، وحماية الحسابات والخدمة.",
+    "en": "We use this information to manage your account, verify your email, support password recovery, save and review supply inquiries, communicate with you about them, and protect accounts and the service."
+  },
+  "text-86": { "ar": "الوصول إلى البيانات", "en": "Access to information" },
+  "text-87": {
+    "ar": "يمكنك الاطلاع على بيانات حسابك واستفساراتك من حسابك. تبقى مسودات الاستفسارات خاصة بك، ويطّلع موظفو المبيعات والمديرون المخوّلون على الاستفسارات المرسلة وبيانات التواصل اللازمة لمراجعتها. يخضع وصول الموظفين إلى بيانات الموقع لصلاحيات عملهم.",
+    "en": "You can view your account details and inquiries from your account. Inquiry drafts remain private to you. Authorized sales staff and administrators can access submitted inquiries and the contact details needed to review them. Staff access to website information is restricted by their work permissions."
+  },
+  "text-88": { "ar": "طلبات الخصوصية", "en": "Privacy requests" },
+  "text-89": {
+    "ar": "يمكنك تعديل بيانات ملفك الشخصي من حسابك. لطلبات الاطلاع على البيانات أو تصحيحها أو حذفها، تواصل مع الشركة عبر بيانات الاتصال الواردة في هذه الصفحة مع توضيح طلبك.",
+    "en": "You can update your profile details from your account. To request access to, correction of, or deletion of your information, contact the company using the details on this page and explain your request."
+  },
+  "text-90": { "ar": "ملفات الارتباط الضرورية", "en": "Essential cookies" },
+  "text-91": {
+    "ar": "نستخدم ملفات ارتباط ضرورية لتسجيل الدخول وحماية الجلسة. يمكنك تصفح المنتجات والوصفات دون إنشاء حساب. قد يؤدي حظر ملفات الارتباط إلى تعذر استخدام الحساب وإرسال الاستفسارات.",
+    "en": "We use essential cookies for sign-in and session security. You can browse products and recipes without creating an account. Blocking cookies may prevent you from using your account and submitting inquiries."
+  },
+  "text-93": { "ar": "سياسة الخصوصية", "en": "Privacy Policy" },
+  "text-94": {
+    "ar": "توضح هذه السياسة كيفية استخدام بيانات حسابك واستفساراتك عند استخدام موقع شركة مصانع الزيوت النباتية.",
+    "en": "This policy explains how Vegetable Oil Industries Co. uses your account and inquiry information when you use this website."
+  }
+}

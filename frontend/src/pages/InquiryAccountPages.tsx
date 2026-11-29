@@ -276,8 +276,8 @@ export function InquiryDetailPage({ lang, go, inquiryId = "" }: Props) {
               <p className="commercial-note">
                 {t(
                   lang,
-                  "حُفظ استفسارك للمراجعة. ليس طلب شراء مقبولًا. بيانات الإرسال ثابتة.",
-                  "Your inquiry is saved for review. This is not an accepted order. Submitted details are fixed.",
+                  "أُرسل استفسارك إلى الشركة ولا يُعد طلب شراء مقبولًا. لا يمكن تعديل تفاصيله بعد الإرسال.",
+                  "Your inquiry has been sent to the company and is not an accepted purchase order. Submitted details cannot be edited.",
                 )}
               </p>
             )}
@@ -415,11 +415,11 @@ export function InquiryDetailPage({ lang, go, inquiryId = "" }: Props) {
                     {n.state === "captured"
                       ? t(
                           lang,
-                          "محفوظ محليًا للاختبار؛ لم يُرسل خارجيًا",
-                          "Captured locally for testing; not externally delivered",
+                          "لم يُرسل بالبريد الإلكتروني. يمكنك متابعة التحديثات من حسابك.",
+                          "Not sent by email. You can follow updates from your account.",
                         )
                       : n.state === "sent"
-                        ? t(lang, "قبله خادم البريد", "Accepted by mail server")
+                        ? t(lang, "أُرسل الإشعار بالبريد الإلكتروني", "Notification sent by email")
                         : n.state === "failed"
                           ? t(
                               lang,

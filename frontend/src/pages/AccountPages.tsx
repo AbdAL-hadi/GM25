@@ -148,7 +148,11 @@ function ProfileForm({
       <PreviewHeader
         lang={lang}
         title={text(lang, "الملف الشخصي", "Profile")}
-        description={text(lang, "بيانات الحساب القابلة للتعديل.", "Editable account details.")}
+        description={text(
+          lang,
+          "حدّث اسمك وبيانات التواصل الخاصة بك.",
+          "Update your name and contact details.",
+        )}
       />
       <form
         className="workspace-form"
@@ -214,8 +218,8 @@ function ProfileForm({
             disabled
             hint={text(
               lang,
-              "تغيير البريد غير متاح في هذه المرحلة.",
-              "Email changes are not available in this phase.",
+              "هذا هو البريد المرتبط بتسجيل الدخول وتأكيد حسابك.",
+              "This email is used to sign in and verify your account.",
             )}
           />
         </div>

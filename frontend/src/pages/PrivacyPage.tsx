@@ -39,12 +39,6 @@ export default function PrivacyPage({ lang, go }: { lang: Lang; go: (href: strin
   return (
     <main className="legal-page section-pad">
       <header>
-        <span className="draft-label">
-          {msg(lang, {
-            ar: "مسودة للمراجعة القانونية",
-            en: "Draft for legal review",
-          })}
-        </span>
         <h1>{content.texts["text-93"][lang]}</h1>
         <p>{content.texts["text-94"][lang]}</p>
       </header>

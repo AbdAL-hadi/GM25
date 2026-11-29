@@ -18,7 +18,7 @@ export default function ContentStatus({
       <div className="content-feedback section-pad" role="alert">
         <p>
           {query.error instanceof ApiError && query.error.status === 404
-            ? pick(lang, "المحتوى غير منشور أو غير متاح.", "Content is unpublished or unavailable.")
+            ? pick(lang, "هذا المحتوى غير متاح حاليًا.", "This content is currently unavailable.")
             : pick(
                 lang,
                 "تعذر تحميل المحتوى. أعد المحاولة.",

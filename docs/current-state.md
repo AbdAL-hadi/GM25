@@ -4,6 +4,36 @@ Inspected: 2026-11-29. Application baseline:
 `9c9c0310b74c3df34a10ad2828104bf9bc94e897` (`chore: import VOIC frontend baseline`).
 Repository: <https://github.com/Abo-AL-Yaseen/voic-platform>.
 
+## Customer-facing copy and privacy — 2026-11-29
+
+Authorized copy work preserves the approved design, routes, roles, email-verification requirement,
+MFA and Mailtrap settings. [Copy review, CMS operator and internal policy decisions](customer-copy.md)
+record the public/auth/account/inquiry wording changes and the new implementation-grounded
+privacy text. Public draft/legal-editorial labels are removed from the frontend; actual staff
+editorial draft/review/publication controls and production/legal approval gates are unchanged.
+Future baseline content is updated separately from the authenticated update of existing CMS data.
+
+Read-only inspection covered 35 stored CMS documents. The existing privacy page was version 1,
+with matching draft/published bodies and `approvalScope=development`; the other 34 documents,
+including unrelated unpublished edits, are retained. The first reported operator failure happened
+before any CMS save: no privacy-copy-result.json existed and a fresh CMS inspection still found
+version 1, no pending review and the original public text. All local configuration/public-read
+checks pass. A non-TTY run reproduces the failure; the helper now reports the exact preflight
+stage and instructs Git Bash users to use `winpty` for genuine hidden-input administrator/MFA
+authentication. No database write or auth bypass was used to resolve that failure.
+
+Backend checks passed 29/29, frontend 14/14, both typechecks/builds and helper syntax/review checks.
+Backend output is isolated in `.tmp/copy-build`; no command stops or restarts user servers.
+An isolated synthetic HTTP fixture passed the operator's real command flow, hidden input,
+password/MFA stages, rotated cookies/CSRF, save/review/development-publication, unchanged unrelated
+fields and logout. This fixture is not evidence of a write to the actual CMS.
+Chrome reviewed 84 route/locale/viewport combinations at 390/1440px: public/auth pages use live
+content; customer account/profile/security/inquiry views use isolated mocked read responses with
+zero writes. Copy/RTL/LTR/overflow checks passed outside the four privacy views that still need
+the stored CMS update. Screenshots were inspected. Genuine administrator application of the
+privacy revision and its final four live views remain pending local authentication; no claim is
+made that changing the baseline fixed the existing stored page.
+
 ## Mailtrap sandbox and login cleanup — 2026-11-29
 
 Authorized local integration reuses MailService/Nodemailer for Email Sandbox `fitmind` at

@@ -41,8 +41,8 @@ export default function CatalogStatus({
               : query.data
                 ? pick(
                     lang,
-                    "تعذر تحديث البيانات. المعروض آخر نتيجة ناجحة لهذا السياق.",
-                    "Could not refresh. Showing the last successful result for this context.",
+                    "تعذّر تحديث البيانات. نعرض المعلومات المحمّلة سابقًا؛ حاول التحديث مجددًا.",
+                    "Could not refresh. Previously loaded information is shown; please try again.",
                   )
                 : pick(
                     lang,

@@ -33,16 +33,12 @@ const invalidEmail = (lang: Lang) =>
     en: "Enter a valid email address.",
   });
 function AuthShell({
-  lang,
   title,
   description,
-  showAssurance = true,
   children,
 }: {
-  lang: Lang;
   title: string;
   description?: string;
-  showAssurance?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -51,22 +47,6 @@ function AuthShell({
         <p className="eyebrow">VOIC</p>
         <h1>{title}</h1>
         {description && <p>{description}</p>}
-        {showAssurance && (
-          <div className="auth-assurance">
-            <strong>
-              {msg(lang, {
-                ar: "استفسار، وليس شراءً تلقائيًا",
-                en: "An inquiry, not an automatic purchase",
-              })}
-            </strong>
-            <p>
-              {msg(lang, {
-                ar: "تراجع الشركة تفاصيل التوريد وتتواصل معك لتأكيد المعلومات التجارية.",
-                en: "The company reviews supply details and contacts you to confirm commercial information.",
-              })}
-            </p>
-          </div>
-        )}
       </section>
       <section className="auth-card">{children}</section>
     </main>
@@ -131,7 +111,7 @@ export function LoginPage({ lang, go, search = "", previewState }: AuthPageProps
     }
   }
   return (
-    <AuthShell lang={lang} title={text(lang, "تسجيل الدخول", "Sign in")} showAssurance={false}>
+    <AuthShell title={text(lang, "تسجيل الدخول", "Sign in")}>
       {(previewState === "session-expired" ||
         new URLSearchParams(search).get("expired") === "1") && (
         <p role="alert">
@@ -229,12 +209,11 @@ export function RegisterPage({ lang, go, search = "" }: AuthPageProps) {
   }
   return (
     <AuthShell
-      lang={lang}
       title={text(lang, "إنشاء حساب عميل", "Create a customer account")}
       description={text(
         lang,
-        "للأفراد والشركات دون موافقة موظف. التسجيل العام ينشئ حساب عميل فقط.",
-        "For individuals and companies without staff approval. Public registration creates customer accounts only.",
+        "أنشئ حسابك لحفظ استفسارات التوريد ومتابعتها.",
+        "Create an account to save and track your supply inquiries.",
       )}
     >
       <ErrorSummary title={text(lang, "راجع البيانات", "Check your details")} errors={errors} />
@@ -310,12 +289,12 @@ export function RegisterPage({ lang, go, search = "" }: AuthPageProps) {
         <p className="form-hint">
           {text(
             lang,
-            "يجب تأكيد البريد قبل إرسال استفسار توريد، ثم يمكنك حفظه وإرساله ومتابعته من حسابك.",
-            "Verify your email before sending a supply inquiry, then save, submit and track it from your account.",
+            "يجب تأكيد بريدك الإلكتروني قبل إرسال استفسار توريد.",
+            "Verify your email before submitting a supply inquiry.",
           )}
         </p>
         <AppLink className="text-link" href={withLang("/privacy", lang)} go={go}>
-          {text(lang, "مسودة الخصوصية", "Privacy draft")}
+          {text(lang, "سياسة الخصوصية", "Privacy Policy")}
         </AppLink>
         <button className="button button-primary" disabled={mutation.isPending}>
           {mutation.isPending
@@ -359,7 +338,6 @@ export function VerifyEmailPage({ lang, go, search = "" }: AuthPageProps) {
     verified = verify.isSuccess || (!token && auth.session?.user?.emailVerified);
   return (
     <AuthShell
-      lang={lang}
       title={
         verified
           ? text(lang, "تم التحقق من البريد", "Email verified")
@@ -367,8 +345,8 @@ export function VerifyEmailPage({ lang, go, search = "" }: AuthPageProps) {
       }
       description={text(
         lang,
-        "إن كان الحساب مؤهلًا فستصل رسالة التحقق. التصفح وتسجيل الدخول متاحان دون تأكيد، وإرسال الاستفسارات يتطلب التأكيد.",
-        "If eligible, a verification message will be sent. Browsing and sign-in remain available; inquiry submission requires verification.",
+        "افتح رابط التأكيد في بريدك للتمكن من إرسال استفسارات التوريد. يمكنك التصفح وتسجيل الدخول قبل التأكيد.",
+        "Open the verification link in your email to submit supply inquiries. You can browse and sign in before verification.",
       )}
     >
       <StatusBadge
@@ -386,8 +364,8 @@ export function VerifyEmailPage({ lang, go, search = "" }: AuthPageProps) {
           resend.isSuccess
             ? text(
                 lang,
-                "تم قبول الطلب. تحقق من بريدك إن كان الحساب مؤهلًا.",
-                "Request accepted. Check your email if the account is eligible.",
+                "تم استلام طلبك. إذا كان الحساب بحاجة إلى التأكيد، فستصلك رسالة على بريده.",
+                "Request received. If the account needs verification, a message will be sent to its email.",
               )
             : undefined
         }
@@ -448,12 +426,11 @@ export function ForgotPasswordPage({ lang, go, search = "" }: AuthPageProps) {
     returnTo = returnPath(search);
   return (
     <AuthShell
-      lang={lang}
       title={text(lang, "استعادة كلمة المرور", "Recover your password")}
       description={text(
         lang,
-        "أدخل بريدك. الاستجابة محايدة لحماية خصوصية الحسابات.",
-        "Enter your email. The response remains neutral to protect account privacy.",
+        "أدخل البريد الإلكتروني الذي استخدمته لإنشاء حسابك لطلب رابط استعادة كلمة المرور.",
+        "Enter the email you used to create your account to request a password recovery link.",
       )}
     >
       <TokenFeedback
@@ -509,7 +486,6 @@ export function ResetPasswordPage({ lang, go, search = "" }: AuthPageProps) {
   const returnTo = returnPath(search);
   return (
     <AuthShell
-      lang={lang}
       title={text(lang, "إعادة تعيين كلمة المرور", "Reset password")}
       description={passHint(lang)}
     >

@@ -96,9 +96,9 @@ function ProductImage({ product, lang }: { product: Product; lang: Lang }) {
     <div
       className="missing-product-image"
       role="img"
-      aria-label={pick(lang, "لا تتوفر صورة أصلية", "Original image unavailable")}
+      aria-label={pick(lang, "الصورة غير متوفرة", "Image unavailable")}
     >
-      {pick(lang, "الصورة الأصلية غير متوفّرة", "Original image unavailable")}
+      {pick(lang, "الصورة غير متوفرة", "Image unavailable")}
     </div>
   );
 }
@@ -770,7 +770,7 @@ export function BusinessPage({ lang, go, search = "" }: PageProps) {
             go={go}
             className="button button-primary"
           >
-            {pick(lang, "ابدأ المسار", "Start the journey")}
+            {pick(lang, "متابعة استفسار التوريد", "Continue with your inquiry")}
           </PageLink>
         </div>
       </section>

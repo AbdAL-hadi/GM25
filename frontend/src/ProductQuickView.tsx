@@ -43,9 +43,9 @@ export default function ProductQuickView({
           <div
             className="missing-product-image detail-missing-image"
             role="img"
-            aria-label={pick(lang, "لا تتوفر صورة أصلية", "Original image unavailable")}
+            aria-label={pick(lang, "الصورة غير متوفرة", "Image unavailable")}
           >
-            <span>{pick(lang, "الصورة الأصلية غير متوفّرة", "Original image unavailable")}</span>
+            <span>{pick(lang, "الصورة غير متوفرة", "Image unavailable")}</span>
           </div>
         )}
         <div>

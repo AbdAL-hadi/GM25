@@ -59,8 +59,8 @@ function Heading({ lang }: { lang: Lang }) {
       <p>
         {t(
           lang,
-          "طلب تراجعه الشركة، وليس طلب شراء مقبولًا. لا حجز للمخزون أو ضمان للتوريد.",
-          "A request for company review, not an accepted order. No stock reservation or guaranteed fulfillment.",
+          "أرسل احتياجاتك لتراجعها الشركة. الاستفسار لا يُعد طلب شراء مقبولًا أو حجزًا للمخزون.",
+          "Send your requirements for company review. An inquiry is not an accepted purchase order or a stock reservation.",
         )}
       </p>
     </header>
@@ -82,8 +82,8 @@ function Selection({ lang, go, search = "" }: Props) {
         <p>
           {t(
             lang,
-            "حتى 30 منتجًا؛ حد المقارنة مستقل. الاختيار هنا عام ولا يُرسل كطلب.",
-            "Up to 30 products, independently of comparison. This public selection is not a submission.",
+            "اختر حتى 30 منتجًا، ثم تابع لتحديد العبوات والكميات.",
+            "Choose up to 30 products, then continue to select packages and quantities.",
           )}
         </p>
         <CatalogStatus query={catalog} lang={lang} empty={catalog.data?.length === 0} />
@@ -755,8 +755,8 @@ function DraftEditor({
               <p>
                 {t(
                   lang,
-                  "لم تتأكد نتيجة الإرسال. تحقق من السجل أولًا؛ إذا بقي مسودة يمكنك إعادة المحاولة بالمفتاح نفسه.",
-                  "Submission result is uncertain. Check the saved record first; if still a draft you can retry with the same key.",
+                  "تعذّر تأكيد الإرسال. تحقق من حالة الاستفسار أولًا؛ إذا بقي مسودة، أعد المحاولة من هذه الصفحة.",
+                  "Submission could not be confirmed. Check the inquiry status first; if it is still a draft, retry from this page.",
                 )}
               </p>
               <button

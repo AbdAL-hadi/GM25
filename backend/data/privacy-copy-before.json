@@ -1,0 +1,58 @@
+{
+  "text-80": {
+    "ar": "الجهة المسؤولة والتواصل",
+    "en": "Responsible company and contact"
+  },
+  "text-81": {
+    "ar": "شركة مصانع الزيوت النباتية، المنطقة الصناعية الشرقية، نابلس، فلسطين. للاستفسارات: {{email}}.",
+    "en": "Vegetable Oil Industries Co., Eastern Industrial Area, Nablus, Palestine. Contact: {{email}}."
+  },
+  "text-82": {
+    "ar": "البيانات التي قد تُجمع",
+    "en": "Data that may be collected"
+  },
+  "text-83": {
+    "ar": "قد تشمل بيانات الحساب الاسم والبريد ونوع الحساب والشركة والدولة والهاتف الاختياري، إضافة إلى منتجات الاستفسار والكميات والوجهة والملاحظات.",
+    "en": "Account data may include name, email, account type, company, country and optional phone, plus inquiry products, quantities, destination and notes."
+  },
+  "text-84": {
+    "ar": "الأغراض",
+    "en": "Purposes"
+  },
+  "text-85": {
+    "ar": "إدارة الحساب والتحقق من البريد ومراجعة استفسارات التوريد والتواصل بشأنها وحماية الخدمة.",
+    "en": "Account administration, email verification, review of supply inquiries, related communication and service protection."
+  },
+  "text-86": {
+    "ar": "الوصول والاحتفاظ",
+    "en": "Access and retention"
+  },
+  "text-87": {
+    "ar": "يجب تحديد صلاحيات الوصول وفترات الاحتفاظ والحذف في سياسة معتمدة قبل النشر. لا تحدد هذه المسودة مدة قانونية.",
+    "en": "Access controls and retention/deletion periods must be approved before publication. This draft does not state a legal retention period."
+  },
+  "text-88": {
+    "ar": "طلبات المستخدم",
+    "en": "User requests"
+  },
+  "text-89": {
+    "ar": "يجب أن توضح النسخة القانونية المعتمدة طريقة طلب الوصول أو التصحيح أو الحذف والقيود التي قد تنطبق.",
+    "en": "The approved legal version must explain how to request access, correction or deletion and any applicable limitations."
+  },
+  "text-90": {
+    "ar": "ملفات الارتباط والتحليلات",
+    "en": "Cookies and analytics"
+  },
+  "text-91": {
+    "ar": "لا يضيف هذا التنفيذ أدوات تحليلات تسويقية. يجب توثيق أي ملفات ارتباط أو خدمات مستقبلية قبل تفعيلها.",
+    "en": "This implementation adds no marketing analytics. Any future cookies or services must be documented before activation."
+  },
+  "text-93": {
+    "ar": "مسودة إشعار الخصوصية",
+    "en": "Privacy notice draft"
+  },
+  "text-94": {
+    "ar": "هذه بنية تحريرية غير معتمدة للنشر القانوني. لا تتضمن أساسًا قانونيًا أو فترات احتفاظ أو معالِجين غير مؤكّدين.",
+    "en": "This is an editorial structure, not an approved legal notice. It does not assert legal bases, exact retention periods or unconfirmed processors."
+  }
+}

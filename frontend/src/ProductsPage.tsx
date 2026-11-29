@@ -293,15 +293,9 @@ export default function ProductsPage({
                         <div
                           className="missing-product-image"
                           role="img"
-                          aria-label={pick(
-                            lang,
-                            "لا تتوفر صورة أصلية",
-                            "Original image unavailable",
-                          )}
+                          aria-label={pick(lang, "الصورة غير متوفرة", "Image unavailable")}
                         >
-                          <span>
-                            {pick(lang, "الصورة الأصلية غير متوفّرة", "Original image unavailable")}
-                          </span>
+                          <span>{pick(lang, "الصورة غير متوفرة", "Image unavailable")}</span>
                         </div>
                       )}
                       <h3>{productName(product, lang)}</h3>
