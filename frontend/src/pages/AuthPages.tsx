@@ -36,11 +36,13 @@ function AuthShell({
   lang,
   title,
   description,
+  showAssurance = true,
   children,
 }: {
   lang: Lang;
   title: string;
-  description: string;
+  description?: string;
+  showAssurance?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -48,21 +50,23 @@ function AuthShell({
       <section className="auth-intro">
         <p className="eyebrow">VOIC</p>
         <h1>{title}</h1>
-        <p>{description}</p>
-        <div className="auth-assurance">
-          <strong>
-            {msg(lang, {
-              ar: "استفسار، وليس شراءً تلقائيًا",
-              en: "An inquiry, not an automatic purchase",
-            })}
-          </strong>
-          <p>
-            {msg(lang, {
-              ar: "تراجع الشركة تفاصيل التوريد وتتواصل معك لتأكيد المعلومات التجارية.",
-              en: "The company reviews supply details and contacts you to confirm commercial information.",
-            })}
-          </p>
-        </div>
+        {description && <p>{description}</p>}
+        {showAssurance && (
+          <div className="auth-assurance">
+            <strong>
+              {msg(lang, {
+                ar: "استفسار، وليس شراءً تلقائيًا",
+                en: "An inquiry, not an automatic purchase",
+              })}
+            </strong>
+            <p>
+              {msg(lang, {
+                ar: "تراجع الشركة تفاصيل التوريد وتتواصل معك لتأكيد المعلومات التجارية.",
+                en: "The company reviews supply details and contacts you to confirm commercial information.",
+              })}
+            </p>
+          </div>
+        )}
       </section>
       <section className="auth-card">{children}</section>
     </main>
@@ -127,15 +131,7 @@ export function LoginPage({ lang, go, search = "", previewState }: AuthPageProps
     }
   }
   return (
-    <AuthShell
-      lang={lang}
-      title={text(lang, "تسجيل الدخول", "Sign in")}
-      description={text(
-        lang,
-        "مدخل واحد للعملاء والموظفين المصرّح لهم.",
-        "One secure entry for customers and authorized employees.",
-      )}
-    >
+    <AuthShell lang={lang} title={text(lang, "تسجيل الدخول", "Sign in")} showAssurance={false}>
       {(previewState === "session-expired" ||
         new URLSearchParams(search).get("expired") === "1") && (
         <p role="alert">

@@ -1,5 +1,10 @@
 # VOIC backend foundation
 
+Local SMTP update (2026-11-29): [Mailtrap fitmind sandbox setup](../docs/mailtrap-sandbox.md)
+uses the existing transport, hidden local credential entry and one isolated test message.
+The exact sandbox host/2525/STARTTLS target is now also accepted for opted-in local staff
+workflows; other SMTP targets and production business writes remain denied.
+
 Current staff authentication/permissions are superseded by the implemented [staff security and administration guide](../docs/staff-security.md). Mandatory MFA now protects every staff endpoint; employee and audit workspaces are connected. Production business writes remain disabled pending explicit operational approval. Earlier phase verification below is historical.
 
 This is a local development backend, not a production deployment. The public product
@@ -272,7 +277,8 @@ user, restricted network/firewall rules, trusted proxy and request limits, rate 
 availability targets, monitoring/alerts and redacted operational logs, backups and tested
 restore/rollback, dependency review, real load/security tests, and approved content/privacy.
 Customer sessions, CSRF, email verification, ownership and idempotent inquiries are implemented
-locally. Staff inquiry workflows are enabled only for explicit local capture testing;
+locally. Staff inquiry workflows require explicit local opt-in with capture or the approved
+Mailtrap sandbox target;
 production staff writes remain disabled pending production operational approval. Editorial workspaces are now implemented;
 employee management, mandatory MFA and the general audit screen are implemented in the
 [staff security guide](../docs/staff-security.md). The standalone staff customer directory

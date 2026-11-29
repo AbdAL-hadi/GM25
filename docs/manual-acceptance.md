@@ -1,5 +1,9 @@
 # Combined manual acceptance — Git Bash
 
+For the approved local Mailtrap mode, first follow [fitmind setup and account acceptance](mailtrap-sandbox.md).
+Use its sandbox inbox instead of captured JSON for email steps below. Existing staff accounts
+retain MFA; the capture-only bootstrap tool below is not a Mailtrap provisioning command.
+
 Perform together after automated QA. This checklist is not deployment approval. Actual
 automated results and remaining release blockers belong in [release readiness](release-readiness.md).
 Preserve existing accounts and original assets; use clearly named QA identities, not another

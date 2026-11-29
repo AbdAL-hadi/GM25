@@ -22,17 +22,44 @@ const env = validateEnvironment({
   DB_PASSWORD: "test-only-not-real-password",
   DB_TIMEOUT_MS: "500",
 });
-test("staff writes fail closed without local opt-in, reject production settings and external development mail", () => {
+test("staff writes require opt-in and capture or the exact approved development sandbox; production stays closed", () => {
+  const capture = { mode: "capture", smtpHost: undefined, smtpPort: 587, smtpSecure: false };
+  const sandbox = {
+    mode: "smtp",
+    smtpHost: "sandbox.smtp.mailtrap.io",
+    smtpPort: 2525,
+    smtpSecure: false,
+  };
   assert.equal(workflowConfiguration(env, {}).writesEnabled, false);
   assert.equal(
-    workflowConfiguration(env, { STAFF_INQUIRY_WRITES: "true" }, "capture").writesEnabled,
+    workflowConfiguration(env, { STAFF_INQUIRY_WRITES: "true" }, capture).writesEnabled,
     true,
   );
-  assert.throws(() => workflowConfiguration(env, { STAFF_INQUIRY_WRITES: "true" }, "smtp"));
+  assert.equal(
+    workflowConfiguration(env, { STAFF_INQUIRY_WRITES: "true" }, sandbox).writesEnabled,
+    true,
+  );
+  assert.equal(workflowConfiguration(env, {}, sandbox).writesEnabled, false);
+  for (const invalid of [
+    { ...sandbox, smtpHost: "live.smtp.mailtrap.io" },
+    { ...sandbox, smtpHost: "smtp.other.test" },
+    { ...sandbox, smtpHost: "sandbox.smtp.mailtrap.io.attacker.test" },
+    { ...sandbox, smtpPort: 465 },
+    { ...sandbox, smtpPort: 587 },
+    { ...sandbox, smtpSecure: true },
+  ])
+    assert.throws(() => workflowConfiguration(env, { STAFF_INQUIRY_WRITES: "true" }, invalid));
   for (const flag of ["true", "false", "unexpected"])
     assert.throws(() =>
       workflowConfiguration({ ...env, nodeEnv: "production" }, { STAFF_INQUIRY_WRITES: flag }),
     );
+  assert.throws(() =>
+    workflowConfiguration(
+      { ...env, nodeEnv: "production" },
+      { STAFF_INQUIRY_WRITES: "true" },
+      sandbox,
+    ),
+  );
   assert.equal(workflowConfiguration({ ...env, nodeEnv: "production" }, {}).writesEnabled, false);
 });
 test("canonical workflow has no customer-controlled transition, no closed reopen and bounded injection-resistant actions", async () => {

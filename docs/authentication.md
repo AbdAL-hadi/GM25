@@ -108,6 +108,12 @@ and verified email. See the respective feature guides for implemented endpoints.
 
 ## Email and local configuration
 
+Local update (2026-11-29): [Mailtrap fitmind sandbox setup](mailtrap-sandbox.md) documents
+the approved development SMTP target on port 2525 with required STARTTLS, verified certificates,
+local hidden credential entry and one isolated test message. Its links stay on local HTTP
+127.0.0.1:8443; the HTTPS requirements below apply to production. Sandbox acceptance does not
+prove inbox receipt. Reuse this existing service for auth, invitations and inquiry notifications.
+
 There was no SMTP integration. `MailService` now supports Nodemailer SMTP and a local JSON
 capture transport that never sends externally. Missing SMTP credentials do not prevent local
 testing. Actual settings/credentials belong only in ignored `backend/.env`, never frontend
@@ -216,7 +222,8 @@ genuine captured tokens unless the operator explicitly confirms development veri
 There is no public employee registration or default staff identity. Automated staff accounts
 exist only in the disposable native test database. Only administrator/sales can read submitted
 inquiries; verified accounts may act only when STAFF_INQUIRY_WRITES=true in development/test
-with capture mail. Production rejects that setting and keeps writes disabled pending production operational approval.
+with capture mail or the approved [Mailtrap sandbox target](mailtrap-sandbox.md). Production
+rejects that setting and keeps writes disabled pending production operational approval.
 Private staff query keys include identity, role and session generation. Role revocation clears
 private data and aborts old requests while preserving public catalog cache.
 

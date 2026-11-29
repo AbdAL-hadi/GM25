@@ -90,7 +90,7 @@ export class ContentService {
     return {
       canWrite:
         !!u.emailVerifiedAt &&
-        workflowConfiguration(this.env, process.env, this.mail.mode).writesEnabled,
+        workflowConfiguration(this.env, process.env, this.mail).writesEnabled,
       canPublish: hasPermission(u.role, "content:publish"),
       productionWrites: false,
     };

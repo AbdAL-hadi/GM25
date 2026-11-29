@@ -2,6 +2,18 @@ import { ConfigurationError, type Environment } from "../config/environment.js";
 
 export const AUTH_CONFIG = Symbol("AUTH_CONFIG");
 export type AuthConfig = ReturnType<typeof authConfiguration>;
+// Only this explicitly approved development SMTP target may replace local capture
+// for opted-in staff workflows. This does not authorize production business writes.
+export function isMailtrapSandbox(
+  config: Pick<AuthConfig, "mode" | "smtpHost" | "smtpPort" | "smtpSecure">,
+) {
+  return (
+    config.mode === "smtp" &&
+    config.smtpHost === "sandbox.smtp.mailtrap.io" &&
+    config.smtpPort === 2525 &&
+    !config.smtpSecure
+  );
+}
 export function authConfiguration(env: Environment, input = process.env) {
   const fail = () => {
     throw new ConfigurationError(

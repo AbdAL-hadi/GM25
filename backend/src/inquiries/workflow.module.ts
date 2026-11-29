@@ -102,7 +102,7 @@ class CustomerConversationController {
       provide: WORKFLOW_CONFIG,
       inject: [ENVIRONMENT, AUTH_CONFIG],
       useFactory: (env: Environment, config: AuthConfig) =>
-        workflowConfiguration(env, process.env, config.mode),
+        workflowConfiguration(env, process.env, config),
     },
   ],
 })

@@ -1,8 +1,37 @@
 # VOIC platform current state
 
-Inspected: 2026-11-25. Application baseline:
+Inspected: 2026-11-29. Application baseline:
 `9c9c0310b74c3df34a10ad2828104bf9bc94e897` (`chore: import VOIC frontend baseline`).
 Repository: <https://github.com/Abo-AL-Yaseen/voic-platform>.
+
+## Mailtrap sandbox and login cleanup — 2026-11-29
+
+Authorized local integration reuses MailService/Nodemailer for Email Sandbox `fitmind` at
+`sandbox.smtp.mailtrap.io:2525`, with `secure=false`, required STARTTLS and explicit certificate
+verification. [Local setup and manual acceptance](mailtrap-sandbox.md) document hidden credential
+entry, a connectivity/authentication check and exactly one identified test message. The helper
+never starts NestJS, connects to MySQL, invokes the outbox or replays notifications. SMTP cannot
+prove the sandbox display name or inbox receipt; these require the operator's Mailtrap review.
+
+The ignored backend/.env has the non-secret mail fields prepared, retaining capture until the
+operator enters both sandbox credentials locally. Database/MFA secrets and other settings are
+preserved. A narrowly scoped development/test exception allows the existing explicit staff-write
+opt-in with this exact sandbox/port/STARTTLS target; other SMTP targets and production writes
+remain denied. Roles, email verification before inquiry submission and mandatory MFA are retained.
+The login page alone omits the three requested secondary texts in both locales, preserving its
+heading/form/validation/links, layout, assets and inquiry explanations elsewhere.
+
+Verification for this change: backend 29/29 and frontend 14/14 tests, both typechecks and builds
+passed. Backend build used `.tmp/mailtrap-build`, preserving watched `dist/` and existing servers.
+Real Chrome checks passed Arabic RTL/English LTR at 390 and 1440 pixels: removed copy, heading,
+required-field validation, registration/recovery navigation and no horizontal overflow; screenshots
+were inspected. No customer was created and no reset was requested by these browser checks.
+A read-only notification inspection found seven `captured`, zero `pending`/`sending`; that
+inspection performed no writes, and no migration or notification retry was performed.
+Live connectivity to the sandbox passed required STARTTLS with certificate verification,
+without attempting authentication or transmitting a message. SMTP credentials, authenticated SMTP check,
+test-message acceptance, inbox receipt and genuine verification/reset journeys remain local steps
+until the operator runs the helper and reviews fitmind. No external message is claimed here.
 
 ## Integrated QA and release preparation — verified locally (2026-11-25)
 

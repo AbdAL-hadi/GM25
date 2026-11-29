@@ -19,7 +19,8 @@ and MFA assurance. Transactions recheck under the user lock. Navigation is a con
 | content_editor | Content/media/edit/review, plus own staff security; no publishing or inquiries |
 | customer | Existing own account and inquiries; customer authentication unchanged |
 
-`STAFF_INQUIRY_WRITES=true` remains a **secondary** local/test capture-mail opt-in
+`STAFF_INQUIRY_WRITES=true` remains a **secondary** local/test opt-in with capture mail
+or the [approved Mailtrap sandbox host/2525/STARTTLS target](mailtrap-sandbox.md)
 for business writes. It grants no session assurance or permission. Production rejects
 this setting; production business operations remain disabled pending explicit operational
 approval. MFA integration alone does not approve deployment, publication or external mail.

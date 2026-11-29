@@ -30,7 +30,8 @@ Native MySQL only; preserve accounts, products, submitted request fields/snapsho
   never contain notes/audit/employee identity. Conversation, notes and history are paginated.
 - Reuse the durable outbox with an event dimension; each visible action atomically stores its
   intent. Internal notes never notify customers. Emails link to records and omit private bodies.
-- Staff writes require `STAFF_INQUIRY_WRITES=true` in development/test with capture mail only.
+- Staff writes require `STAFF_INQUIRY_WRITES=true` in development/test with capture mail or
+  the [approved Mailtrap sandbox host/2525/STARTTLS target](mailtrap-sandbox.md).
   Production rejects this development setting and keeps staff business writes disabled pending
   operational approval. This setting never bypasses mandatory staff MFA or current permissions.
 - A local interactive provisioner can create a staff identity or explicitly promote an existing
