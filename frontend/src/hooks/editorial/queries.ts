@@ -81,6 +81,46 @@ export function useEditorialMetadata() {
       ),
   });
 }
+// Read the saved, published labels through the existing private CMS endpoints.
+// Keep taxonomy data in the same identity/role/epoch scope as other editorial reads.
+export function useEditorialTaxonomy(kind: "categories" | "uses") {
+  const s = useScope();
+  return useQuery({
+    ...policy,
+    queryKey: [...editorialKeys.scope(s.id, s.role, s.epoch), "taxonomy", kind],
+    enabled: s.enabled,
+    queryFn: ({ signal }) =>
+      checked(async () => {
+        const records: api.EditorialRecord[] = [];
+        let page = 1,
+          totalPages = 1;
+        do {
+          const list = await api.editorialGet<api.EditorialList>(
+            `/${kind}?${api.filterParams({ q: "", status: "published", page, pageSize: 50 })}`,
+            signal,
+          );
+          records.push(
+            ...(await Promise.all(
+              list.items.map((item) =>
+                api.editorialGet<api.EditorialRecord>(
+                  `/${kind}/${encodeURIComponent(item.id)}`,
+                  signal,
+                ),
+              ),
+            )),
+          );
+          totalPages = list.totalPages;
+        } while (++page <= totalPages);
+        return records
+          .filter((record) => !record.archived && record.published)
+          .map((record) => ({
+            id: record.id,
+            ar: String(record.published!.body.ar || ""),
+            en: String(record.published!.body.en || ""),
+          }));
+      }),
+  });
+}
 export function useMedia(f: api.EditorialFilters) {
   const s = useScope();
   return useQuery({

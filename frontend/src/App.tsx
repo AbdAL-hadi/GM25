@@ -183,6 +183,14 @@ export default function App() {
   const [location, setLocation] = useState(() => window.location.pathname + window.location.search);
   const homeScroll = useRef(0);
   const routeFocus = useRef(false);
+  const historyPosition = useRef<number>(window.history.state?.voicPosition ?? 0);
+  const reversingNavigation = useRef(false);
+  useEffect(() => {
+    window.history.replaceState(
+      { ...window.history.state, voicPosition: historyPosition.current },
+      "",
+    );
+  }, [location]);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const url = new URL(location, window.location.origin);
@@ -193,6 +201,23 @@ export default function App() {
 
   useEffect(() => {
     const handlePop = () => {
+      const nextPosition = window.history.state?.voicPosition ?? 0;
+      if (reversingNavigation.current) {
+        reversingNavigation.current = false;
+        return;
+      }
+      const event = new CustomEvent("voic:before-navigation", {
+        cancelable: true,
+        detail: window.location.href,
+      });
+      // During popstate the URL already changed; supply the previous path to the guard.
+      Object.defineProperty(event, "fromPath", { value: path });
+      if (!window.dispatchEvent(event)) {
+        reversingNavigation.current = true;
+        window.history.go(historyPosition.current - nextPosition);
+        return;
+      }
+      historyPosition.current = nextPosition;
       const preserveListScroll = isSameStaffList(path, window.location.pathname);
       setLocation(window.location.pathname + window.location.search);
       setMenuOpen(false);
@@ -286,11 +311,17 @@ export default function App() {
   }, [menuOpen]);
 
   function go(href: string) {
+    if (
+      !window.dispatchEvent(
+        new CustomEvent("voic:before-navigation", { cancelable: true, detail: href }),
+      )
+    )
+      return;
     const nextPath = new URL(href, window.location.origin).pathname;
     const preserveListScroll = isSameStaffList(path, nextPath);
     routeFocus.current = nextPath !== path;
     if (path === "/") homeScroll.current = window.scrollY;
-    window.history.pushState(null, "", href);
+    window.history.pushState({ voicPosition: ++historyPosition.current }, "", href);
     setLocation(window.location.pathname + window.location.search);
     setMenuOpen(false);
     // Filtering this list updates history without navigating to a different page.
@@ -307,7 +338,7 @@ export default function App() {
     if (lang !== "ar") params.set("lang", lang);
     else params.delete("lang");
     const href = `/products${params.size ? `?${params}` : ""}`;
-    window.history.pushState(null, "", href);
+    window.history.pushState({ voicPosition: ++historyPosition.current }, "", href);
     setLocation(href);
   }
 
@@ -317,7 +348,7 @@ export default function App() {
     else next.searchParams.set("lang", nextLang);
     if (path === "/products") next.searchParams.delete("page");
     const href = `${next.pathname}${next.search}${next.hash}`;
-    window.history.pushState(null, "", href);
+    window.history.pushState({ voicPosition: ++historyPosition.current }, "", href);
     setLocation(href);
     setMenuOpen(false);
   }

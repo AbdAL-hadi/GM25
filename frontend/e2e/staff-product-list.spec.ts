@@ -181,6 +181,7 @@ async function settled(page: Page) {
   await expect(page.locator('.staff-product-identity[aria-busy="true"]')).toHaveCount(0);
 }
 async function preserved(page: Page, action: () => Promise<unknown>, loading = true) {
+  const documentStart = await page.evaluate(() => performance.timeOrigin);
   const initialY = await page.evaluate(() => scrollY);
   await page.evaluate(() => {
     (window as any).__listPointerY = null;
@@ -213,6 +214,10 @@ async function preserved(page: Page, action: () => Promise<unknown>, loading = t
     ).toBeGreaterThanOrEqual(height);
   }
   await settled(page);
+  expect(
+    await page.evaluate(() => performance.timeOrigin),
+    "List updates must retain the same document",
+  ).toBe(documentStart);
   const expected = await page.evaluate(
     (y) => Math.min(y, Math.max(0, document.documentElement.scrollHeight - innerHeight)),
     y,
@@ -407,8 +412,10 @@ for (const lang of ["ar", "en"] as const)
       await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
       await expect(page.locator("h1")).toBeFocused();
       await expect(
-        page.getByLabel(t("الاسم التجاري بالعربية", "Arabic commercial name"), { exact: true }),
-      ).toHaveValue(catalog[0].name);
+        page.getByLabel(t("اسم المنتج — مطلوب للنشر", "Product name — required for publication"), {
+          exact: true,
+        }),
+      ).toHaveValue(lang === "ar" ? catalog[0].name : catalog[0].englishName);
       await page.goBack();
       await settled(page);
       await expect(rows).toHaveCount(10);

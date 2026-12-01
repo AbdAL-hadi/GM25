@@ -1,4 +1,5 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { direction, msg, type Lang } from "./i18n";
 
 export default function Modal({
@@ -13,6 +14,7 @@ export default function Modal({
   lang: Lang;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => {
     const dialog = ref.current!;
     const opener = document.activeElement as HTMLElement | null;
@@ -26,16 +28,16 @@ export default function Modal({
     };
   }, []);
 
-  return (
+  return createPortal(
     <dialog
       ref={ref}
       className="catalog-dialog"
-      aria-labelledby="dialog-title"
+      aria-labelledby={titleId}
       onKeyDown={(event) => {
         if (event.key !== "Tab") return;
         const focusable = Array.from(
           ref.current!.querySelectorAll<HTMLElement>(
-            'button:not([disabled]), a[href], input:not([disabled]), select:not([disabled]), [tabindex="0"]',
+            'button:not([disabled]), a[href], input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex="0"]',
           ),
         );
         const first = focusable[0];
@@ -58,9 +60,10 @@ export default function Modal({
     >
       <div className="dialog-content" dir={direction(lang)}>
         <div className="dialog-heading">
-          <h2 id="dialog-title">{title}</h2>
+          <h2 id={titleId}>{title}</h2>
           <button
             className="dialog-close"
+            type="button"
             autoFocus
             onClick={onClose}
             aria-label={msg(lang, {
@@ -73,6 +76,7 @@ export default function Modal({
         </div>
         {children}
       </div>
-    </dialog>
+    </dialog>,
+    document.body,
   );
 }

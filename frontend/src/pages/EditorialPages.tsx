@@ -1,5 +1,11 @@
-import { useEffect, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import StaffProductIdentity from "../components/StaffProductIdentity";
+import ProductEditorFields, {
+  newProductIdentity,
+  productInputErrors,
+  ProductPicture,
+} from "../components/ProductEditorFields";
+import { useUnsavedEditor } from "../hooks/useUnsavedEditor";
 import { useStableListHeight } from "../hooks/useStableListHeight";
 import { editorialListFilters, productListLocation } from "../utils/editorialListLocation";
 import AppLink from "../components/AppLink";
@@ -111,6 +117,15 @@ export default function EditorialWorkspace({ lang, go, path, search }: Props) {
         <button
           className="text-link"
           onClick={async () => {
+            if (
+              !window.dispatchEvent(
+                new CustomEvent("voic:before-navigation", {
+                  cancelable: true,
+                  detail: withLang("/login", lang),
+                }),
+              )
+            )
+              return;
             try {
               await logout.mutateAsync();
               go(withLang("/login", lang));
@@ -123,19 +138,21 @@ export default function EditorialWorkspace({ lang, go, path, search }: Props) {
           {pick(lang, "لوحة الموظفين", "Staff dashboard")}
         </AppLink>
       </div>
-      <header className="workspace-page-heading">
-        <div>
-          <p className="eyebrow">VOIC</p>
-          <h1>{label(kind, lang)}</h1>
-          <p>
-            {pick(
-              lang,
-              "الحفظ ينشئ مسودة؛ النسخة المنشورة تتغير فقط بإجراء نشر صريح.",
-              "Saving creates a draft; the published revision changes only through explicit publication.",
-            )}
-          </p>
-        </div>
-      </header>
+      {!(kind === "products" && id) && (
+        <header className="workspace-page-heading">
+          <div>
+            <p className="eyebrow">VOIC</p>
+            <h1>{label(kind, lang)}</h1>
+            <p>
+              {pick(
+                lang,
+                "الحفظ ينشئ مسودة؛ النسخة المنشورة تتغير فقط بإجراء نشر صريح.",
+                "Saving creates a draft; the published revision changes only through explicit publication.",
+              )}
+            </p>
+          </div>
+        </header>
+      )}
       {kind === "media" ? (
         <MediaLibrary lang={lang} />
       ) : id ? (
@@ -414,7 +431,11 @@ function EditorRoute({
     meta = useEditorialMetadata();
   if (meta.isPending || (id !== "new" && q.isPending))
     return <p role="status">{pick(lang, "جارٍ التحميل…", "Loading…")}</p>;
-  if (meta.error || (id !== "new" && q.error))
+  const retainInput = kind === "products";
+  if (
+    (meta.error && (!retainInput || !meta.data)) ||
+    (id !== "new" && q.error && (!retainInput || !q.data))
+  )
     return (
       <div role="alert">
         <p>{editorialFailure(meta.error || q.error, lang)}</p>
@@ -429,17 +450,41 @@ function EditorRoute({
       </div>
     );
   return (
-    <Editor
-      kind={kind}
-      id={id}
-      lang={lang}
-      go={go}
-      initial={q.data}
-      current={q.data}
-      refresh={() => q.refetch()}
-      permissions={meta.data!.permissions}
-      brands={meta.data!.brands}
-    />
+    <>
+      {retainInput && (meta.error || q.error) && (
+        <div role="alert">
+          <p>
+            {editorialFailure(meta.error || q.error, lang)}{" "}
+            {pick(
+              lang,
+              "بقيت مدخلاتك؛ تعذر تحديث بيانات المحرر.",
+              "Your input is retained; editor data could not be refreshed.",
+            )}
+          </p>
+          <button
+            type="button"
+            className="text-link"
+            onClick={() => {
+              void q.refetch();
+              void meta.refetch();
+            }}
+          >
+            {pick(lang, "إعادة المحاولة", "Retry")}
+          </button>
+        </div>
+      )}
+      <Editor
+        kind={kind}
+        id={id}
+        lang={lang}
+        go={go}
+        initial={q.data}
+        current={q.data}
+        refresh={() => q.refetch()}
+        permissions={meta.data!.permissions}
+        brands={meta.data!.brands}
+      />
+    </>
   );
 }
 function Editor({
@@ -463,11 +508,16 @@ function Editor({
   permissions: { canWrite: boolean; canPublish: boolean };
   brands: { id: string; ar: string; en: string }[];
 }) {
-  const [body, setBody] = useState<Body>(() =>
-      structuredClone(record?.draft.body || initial(kind)),
-    ),
+  const [startingBody] = useState<Body>(() => {
+    if (record) return structuredClone(record.draft.body);
+    const value = initial(kind);
+    if (kind === "products") value.id = value.slug = newProductIdentity();
+    return value;
+  });
+  const [body, setBody] = useState<Body>(() => structuredClone(startingBody)),
     [version, setVersion] = useState(record?.version || 0),
-    [saved, setSaved] = useState(() => JSON.stringify(record?.draft.body || initial(kind))),
+    [saved, setSaved] = useState(() => JSON.stringify(startingBody)),
+    [fieldErrors, setFieldErrors] = useState<string[]>([]),
     [error, setError] = useState(""),
     [notice, setNotice] = useState(""),
     [preview, setPreview] = useState(false),
@@ -481,7 +531,18 @@ function Editor({
     stale = !!current && current.version !== version,
     attempt = useState<{ signature: string; key: string } | null>(null),
     canWrite = permissions.canWrite;
+  const allowSavedNavigation = useUnsavedEditor(kind === "products", dirty, lang);
+  const errorSummary = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (fieldErrors.length) errorSummary.current?.focus();
+  }, [fieldErrors]);
   const act = async (action: string) => {
+    if (pending || !canWrite || stale || (action !== "save" && dirty)) return;
+    if (kind === "products" && action === "save") {
+      const errors = productInputErrors(body, lang);
+      setFieldErrors(errors);
+      if (errors.length) return;
+    }
     const actual = action === "save" && id === "new" ? "create" : action;
     const input: any = {
       version,
@@ -513,30 +574,97 @@ function Editor({
       setVersion(result.version);
       attempt[1](null);
       setNotice(pick(lang, "تم الحفظ بعد تأكيد الخادم.", "Saved after server confirmation."));
-      if (id === "new") go(withLang(`/staff/${route(kind)}/${result.id}`, lang));
+      if (id === "new") {
+        allowSavedNavigation();
+        go(withLang(`/staff/${route(kind)}/${result.id}`, lang));
+      }
     } catch (e) {
       setError(editorialFailure(e, lang));
     }
   };
-  const set = (key: string, value: any) => setBody({ ...body, [key]: value });
+  const set = (key: string, value: any) => {
+    setBody({ ...body, [key]: value });
+    setFieldErrors([]);
+    setNotice("");
+  };
+  const destructiveActions = (
+    <>
+      <button
+        className="button button-secondary"
+        disabled={pending || dirty || stale || !canWrite || !current?.publishedId}
+        onClick={() => setConfirm("unpublish")}
+      >
+        {pick(lang, "إلغاء النشر", "Unpublish")}
+      </button>
+      <button
+        className="button button-secondary"
+        disabled={pending || dirty || stale || !canWrite || current?.archived}
+        onClick={() => setConfirm("archive")}
+      >
+        {pick(lang, "أرشفة", "Archive")}
+      </button>
+    </>
+  );
   return (
     <>
-      <div className="editor-state">
-        <bdi>
-          {body.id || pick(lang, "مسودة جديدة", "New draft")} · {version}
-        </bdi>
-        {current && (
-          <p>
-            {pick(lang, "النسخة المنشورة", "Published revision")}:{" "}
-            <bdi>{current.published?.number ?? "—"}</bdi> ·{" "}
-            {current.approvalScope === "approved"
-              ? pick(lang, "اعتماد بشري مسجل", "Human approval recorded")
-              : pick(
-                  lang,
-                  "محتوى تطوير، غير معتمد للإنتاج",
-                  "Development content, not production approved",
-                )}
-          </p>
+      {kind === "products" && (
+        <header className="workspace-page-heading">
+          <div>
+            <p className="eyebrow">VOIC</p>
+            <h1>
+              {id === "new"
+                ? pick(lang, "إضافة منتج", "Add product")
+                : `${pick(lang, "تعديل المنتج", "Edit product")}: ${body[lang === "ar" ? "nameAr" : "nameEn"] || pick(lang, "الاسم غير متاح", "Name unavailable")}`}
+            </h1>
+            <p>
+              {pick(
+                lang,
+                "احفظ المسودة أولًا؛ لا يتغير المنتج العام حتى النشر.",
+                "Save a draft first; the public product changes only on publication.",
+              )}
+            </p>
+          </div>
+        </header>
+      )}
+      <div className={`editor-state ${kind === "products" ? "product-editor-state" : ""}`}>
+        {kind === "products" ? (
+          <>
+            <strong>
+              {current?.archived
+                ? pick(lang, "مؤرشف", "Archived")
+                : current?.reviewId === current?.draftId && current?.reviewId
+                  ? pick(lang, "بانتظار المراجعة", "Awaiting review")
+                  : current?.publishedId === current?.draftId && current?.publishedId
+                    ? pick(lang, "منشور", "Published")
+                    : pick(lang, "مسودة", "Draft")}
+            </strong>
+            <span role="status">
+              {pending
+                ? pick(lang, "جارٍ الحفظ…", "Saving…")
+                : dirty
+                  ? pick(lang, "تغييرات غير محفوظة", "Unsaved changes")
+                  : pick(lang, "لا توجد تغييرات غير محفوظة", "No unsaved changes")}
+            </span>
+          </>
+        ) : (
+          <>
+            <bdi>
+              {body.id || pick(lang, "مسودة جديدة", "New draft")} · {version}
+            </bdi>
+            {current && (
+              <p>
+                {pick(lang, "النسخة المنشورة", "Published revision")}:{" "}
+                <bdi>{current.published?.number ?? "—"}</bdi> ·{" "}
+                {current.approvalScope === "approved"
+                  ? pick(lang, "اعتماد بشري مسجل", "Human approval recorded")
+                  : pick(
+                      lang,
+                      "محتوى تطوير، غير معتمد للإنتاج",
+                      "Development content, not production approved",
+                    )}
+              </p>
+            )}
+          </>
         )}
       </div>
       {!canWrite && (
@@ -558,9 +686,26 @@ function Editor({
         </p>
       )}
       {error && <p role="alert">{error}</p>}
+      {!!fieldErrors.length && (
+        <div role="alert" className="error-summary" ref={errorSummary} tabIndex={-1}>
+          <strong>
+            {pick(
+              lang,
+              "راجع الحقول التالية؛ لم تُحفظ التغييرات بعد.",
+              "Check these fields; changes have not been saved.",
+            )}
+          </strong>
+          <ul>
+            {fieldErrors.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {notice && <p role="status">{notice}</p>}
       <form
         className="workspace-form editorial-form"
+        noValidate={kind === "products"}
         onSubmit={(e) => {
           e.preventDefault();
           void act("save");
@@ -568,27 +713,50 @@ function Editor({
       >
         <fieldset disabled={pending || !canWrite}>
           <legend>{pick(lang, "حقول المسودة", "Draft fields")}</legend>
-          <div className="form-grid">
-            <TextField
-              label={pick(lang, "المعرف الثابت", "Immutable ID")}
-              value={body.id}
-              disabled={id !== "new"}
-              maxLength={64}
-              onChange={(e) => set("id", e.target.value)}
+          {kind === "products" ? (
+            <ProductEditorFields
+              body={body}
+              set={set}
+              lang={lang}
+              isNew={id === "new"}
+              brands={brands}
+              savedPackages={JSON.parse(saved).packages.map((p: any) => p.id)}
+              image={
+                <ImageField
+                  value={body.image}
+                  set={(v) => set("image", v || null)}
+                  lang={lang}
+                  hidePath
+                />
+              }
             />
-            <TextField
-              label={pick(lang, "الرابط الثابت", "Immutable slug")}
-              value={body.slug}
-              disabled={id !== "new"}
-              maxLength={64}
-              onChange={(e) => set("slug", e.target.value)}
-            />
-          </div>
-          <BodyFields body={body} set={set} kind={kind} lang={lang} brands={brands} />
+          ) : (
+            <>
+              <div className="form-grid">
+                <TextField
+                  label={pick(lang, "المعرف الثابت", "Immutable ID")}
+                  value={body.id}
+                  disabled={id !== "new"}
+                  maxLength={64}
+                  onChange={(e) => set("id", e.target.value)}
+                />
+                <TextField
+                  label={pick(lang, "الرابط الثابت", "Immutable slug")}
+                  value={body.slug}
+                  disabled={id !== "new"}
+                  maxLength={64}
+                  onChange={(e) => set("slug", e.target.value)}
+                />
+              </div>
+              <BodyFields body={body} set={set} kind={kind} lang={lang} brands={brands} />
+            </>
+          )}
         </fieldset>
         <div className="page-actions editorial-actions">
           <button className="button button-primary" disabled={pending || stale || !canWrite}>
-            {pick(lang, "حفظ المسودة", "Save draft")}
+            {pending
+              ? pick(lang, "جارٍ الحفظ…", "Saving…")
+              : pick(lang, "حفظ المسودة", "Save draft")}
           </button>
           <button
             type="button"
@@ -597,6 +765,15 @@ function Editor({
           >
             {pick(lang, "معاينة المسودة", "Preview draft")}
           </button>
+          {kind === "products" && (
+            <p>
+              {pick(
+                lang,
+                "المعاينة تعرض مدخلاتك الحالية، بما فيها التغييرات غير المحفوظة.",
+                "Preview shows your current input, including unsaved changes.",
+              )}
+            </p>
+          )}
           {id !== "new" && (
             <button
               type="button"
@@ -604,8 +781,8 @@ function Editor({
               disabled={pending}
               onClick={async () => {
                 const r = await refresh();
-                if (r.data) {
-                  setVersion(r.data.version);
+                if (r.data && !r.error) {
+                  if (kind !== "products") setVersion(r.data.version);
                   setServerPreview(true);
                   setError("");
                   setNotice(
@@ -630,6 +807,20 @@ function Editor({
       {id !== "new" && (
         <section className="workspace-section">
           <h2>{pick(lang, "المراجعة والنشر", "Review and publication")}</h2>
+          {kind === "products" && current && (
+            <p>
+              {pick(lang, "المسودة المحفوظة", "Saved draft")} {current.draft.number} ·{" "}
+              {pick(lang, "النسخة المنشورة", "Published revision")}{" "}
+              {current.published?.number ?? "—"} ·{" "}
+              {current.approvalScope === "approved"
+                ? pick(lang, "اعتماد بشري مسجل", "Human approval recorded")
+                : pick(
+                    lang,
+                    "محتوى تطوير، غير معتمد للإنتاج",
+                    "Development content, not production approved",
+                  )}
+            </p>
+          )}
           <p>
             {pick(
               lang,
@@ -656,31 +847,24 @@ function Editor({
                 >
                   {pick(lang, "اعتماد ونشر", "Approve and publish")}
                 </button>
-                <button
-                  className="button button-secondary"
-                  disabled={pending || dirty || stale || !canWrite || !current?.publishedId}
-                  onClick={() => setConfirm("unpublish")}
-                >
-                  {pick(lang, "إلغاء النشر", "Unpublish")}
-                </button>
-                <button
-                  className="button button-secondary"
-                  disabled={pending || dirty || stale || !canWrite || current?.archived}
-                  onClick={() => setConfirm("archive")}
-                >
-                  {pick(lang, "أرشفة", "Archive")}
-                </button>
+                {kind !== "products" && destructiveActions}
               </>
             )}
           </div>
+          {permissions.canPublish && kind === "products" && (
+            <details className="product-publication-danger">
+              <summary>{pick(lang, "إلغاء النشر والأرشفة", "Unpublish and archive")}</summary>
+              <div className="page-actions editorial-actions">{destructiveActions}</div>
+            </details>
+          )}
         </section>
       )}
       {preview && (
         <Modal
           title={pick(
             lang,
-            "معاينة مسودة خاصة — ليست الصفحة العامة",
-            "Private draft preview — not the public page",
+            "معاينة المدخلات الحالية — تشمل التغييرات غير المحفوظة",
+            "Current input preview — includes unsaved changes",
           )}
           lang={lang}
           onClose={() => setPreview(false)}
@@ -695,6 +879,22 @@ function Editor({
           onClose={() => setServerPreview(false)}
         >
           <DraftPreview body={current.draft.body} lang={lang} />
+          {kind === "products" && (
+            <button
+              type="button"
+              className="button button-secondary"
+              onClick={() => {
+                setVersion(current.version);
+                setServerPreview(false);
+              }}
+            >
+              {pick(
+                lang,
+                "راجعت المقارنة؛ احتفظ بمدخلاتي للحفظ",
+                "I reviewed the comparison; keep my input for saving",
+              )}
+            </button>
+          )}
           <button
             className="button button-secondary"
             onClick={() => {
@@ -799,135 +999,6 @@ function BodyFields({
         {field("ar", "الاسم العربي", "Arabic name")}
         {field("en", "الاسم الإنجليزي", "English name")}
       </div>
-    );
-  if (kind === "products")
-    return (
-      <>
-        <div className="form-grid">
-          {field("nameAr", "الاسم التجاري بالعربية", "Arabic commercial name")}
-          {field("nameEn", "الاسم التجاري بالإنجليزية", "English commercial name")}
-          {field("descriptionAr", "الوصف بالعربية", "Arabic description", true)}
-          {field("descriptionEn", "الوصف بالإنجليزية", "English description", true)}
-          {field(
-            "ingredientsAr",
-            "المكونات المعروفة بالعربية (اختياري)",
-            "Known Arabic ingredients (optional)",
-            true,
-            true,
-          )}
-          {field(
-            "ingredientsEn",
-            "المكونات المعروفة بالإنجليزية (اختياري)",
-            "Known English ingredients (optional)",
-            true,
-            true,
-          )}
-          <SelectField
-            label={pick(lang, "العلامة الرسمية", "Official brand")}
-            value={b.brandKey}
-            onChange={(e) => set("brandKey", e.target.value)}
-          >
-            <option value="">{pick(lang, "اختر العلامة", "Select brand")}</option>
-            {brands.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x[lang]}
-              </option>
-            ))}
-          </SelectField>
-          {field("categoryKey", "معرف الفئة المنشورة", "Published category ID")}
-          <StringList
-            label={pick(lang, "معرفات الاستخدامات", "Usage IDs")}
-            value={b.useKeys}
-            set={(v) => set("useKeys", v)}
-            lang={lang}
-          />
-          <StringList
-            label={pick(lang, "معرفات استخدامات العرض", "Display usage IDs")}
-            value={b.displayUseKeys}
-            set={(v) => set("displayUseKeys", v)}
-            lang={lang}
-          />
-          <TextField
-            type="number"
-            min={0}
-            label={pick(lang, "ترتيب العرض", "Reference order")}
-            value={b.referenceOrder}
-            onChange={(e) => set("referenceOrder", Number(e.target.value))}
-          />
-          <TextField
-            type="number"
-            min={0}
-            max={3}
-            label={pick(
-              lang,
-              "ترتيب الرئيسية 0–3 (فارغ لغير المميز)",
-              "Homepage order 0–3 (empty for non-featured)",
-            )}
-            value={b.featuredOrder ?? ""}
-            onChange={(e) =>
-              set("featuredOrder", e.target.value === "" ? null : Number(e.target.value))
-            }
-          />
-        </div>
-        <label className="check-option">
-          <input
-            type="checkbox"
-            checked={b.ingredientsApproved}
-            onChange={(e) => set("ingredientsApproved", e.target.checked)}
-          />
-          {pick(
-            lang,
-            "المكونات مؤكدة من الشركة وصالحة للمراجعة للنشر باللغتين.",
-            "Ingredients are company-confirmed and ready for publication review in both locales.",
-          )}
-        </label>
-        <ImageField value={b.image} set={(v) => set("image", v || null)} lang={lang} />
-        <h2>{pick(lang, "خيارات التعبئة", "Package options")}</h2>
-        {b.packages.map((p: any, index: number) => (
-          <PackageFields
-            key={index}
-            value={p}
-            lang={lang}
-            set={(v) =>
-              set(
-                "packages",
-                b.packages.map((x: any, n: number) => (n === index ? v : x)),
-              )
-            }
-          />
-        ))}
-        <button
-          type="button"
-          className="button button-secondary"
-          onClick={() =>
-            set("packages", [
-              ...b.packages,
-              {
-                id: `${b.id || "new"}-p${b.packages.length + 1}`,
-                position: b.packages.length,
-                sizeKey: "",
-                sizeAr: "",
-                sizeEn: "",
-                amount: null,
-                unit: null,
-                packagingAr: null,
-                packagingEn: null,
-                packagingPublished: false,
-                published: false,
-              },
-            ])
-          }
-        >
-          {pick(lang, "إضافة خيار تعبئة", "Add package option")}
-        </button>
-        <p>
-          {pick(
-            lang,
-            "لا تُحذف الخيارات المسجلة؛ أوقف نشر الخيار للاحتفاظ بالمراجع. لا تحوّل اللتر إلى الكيلوغرام.",
-            "Retain registered options; disable an option to preserve references. Never convert liters into kilograms.",
-          )}
-        </p>
-      </>
     );
   if (kind === "recipes")
     return (
@@ -1202,73 +1273,33 @@ function StringList({
     </fieldset>
   );
 }
-function PackageFields({ value: p, set, lang }: { value: any; set: (v: any) => void; lang: Lang }) {
-  return (
-    <div className="cms-row">
-      <div className="form-grid">
-        {[
-          ["id", "معرف الخيار الثابت", "Stable option ID"],
-          ["sizeKey", "مفتاح الحجم", "Size key"],
-          ["sizeAr", "الحجم العربي", "Arabic size"],
-          ["sizeEn", "الحجم الإنجليزي", "English size"],
-          ["packagingAr", "التعبئة العربية (اختياري)", "Arabic packaging (optional)"],
-          ["packagingEn", "التعبئة الإنجليزية (اختياري)", "English packaging (optional)"],
-        ].map(([key, ar, en]) => (
-          <TextField
-            key={key}
-            label={pick(lang, ar, en)}
-            value={p[key] ?? ""}
-            onChange={(e) =>
-              set({
-                ...p,
-                [key]: e.target.value || (["packagingAr", "packagingEn"].includes(key) ? null : ""),
-              })
-            }
-          />
-        ))}
-        <TextField
-          type="number"
-          min={0}
-          step="0.001"
-          label={pick(lang, "المقدار المعروف (اختياري)", "Known amount (optional)")}
-          value={p.amount ?? ""}
-          onChange={(e) => set({ ...p, amount: e.target.value || null })}
-        />
-        <SelectField
-          label={pick(lang, "الوحدة المعروفة", "Known unit")}
-          value={p.unit || ""}
-          onChange={(e) => set({ ...p, unit: e.target.value || null })}
-        >
-          <option value="">{pick(lang, "غير معروفة", "Unknown")}</option>
-          {["g", "kg", "L"].map((u) => (
-            <option key={u}>{u}</option>
-          ))}
-        </SelectField>
-      </div>
-      <label className="check-option">
-        <input
-          type="checkbox"
-          checked={p.published}
-          onChange={(e) => set({ ...p, published: e.target.checked })}
-        />
-        {pick(lang, "نشر الحجم بعد اعتماد المسودة", "Publish size after draft approval")}
-      </label>
-      <label className="check-option">
-        <input
-          type="checkbox"
-          checked={p.packagingPublished}
-          onChange={(e) => set({ ...p, packagingPublished: e.target.checked })}
-        />
-        {pick(
-          lang,
-          "نشر تفاصيل التعبئة المؤكدة باللغتين",
-          "Publish confirmed packaging details in both locales",
-        )}
-      </label>
-    </div>
-  );
-}
 function DraftPreview({ body, lang }: { body: Body; lang: Lang }) {
+  if ("nameAr" in body)
+    return (
+      <section className="draft-preview">
+        <h2>
+          {body[lang === "ar" ? "nameAr" : "nameEn"] ||
+            pick(lang, "الاسم غير متاح", "Name unavailable")}
+        </h2>
+        <ProductPicture value={body.image} lang={lang} />
+        <p className="cms-plain">{body[lang === "ar" ? "descriptionAr" : "descriptionEn"]}</p>
+        {body.ingredientsApproved && (
+          <p className="cms-plain">{body[lang === "ar" ? "ingredientsAr" : "ingredientsEn"]}</p>
+        )}
+        <h3>{pick(lang, "العبوات والأحجام", "Packaging and sizes")}</h3>
+        <ul>
+          {body.packages.map((p: any) => (
+            <li key={p.id}>
+              {p[lang === "ar" ? "sizeAr" : "sizeEn"] ||
+                pick(lang, "الحجم غير متاح", "Size unavailable")}
+              {p.packagingPublished &&
+                ` — ${p[lang === "ar" ? "packagingAr" : "packagingEn"] || ""}`}
+              {!p.published && ` (${pick(lang, "غير مفعّل للعرض", "Not enabled for display")})`}
+            </li>
+          ))}
+        </ul>
+      </section>
+    );
   const render = (v: any, key: string): any =>
     v == null ? null : Array.isArray(v) ? (
       <ol>
@@ -1314,25 +1345,44 @@ export function ImageField({
   set,
   lang,
   label: caption,
+  hidePath = false,
 }: {
   value: string | null;
   set: (v: string) => void;
   lang: Lang;
   label?: string;
+  hidePath?: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  const chooseButton = useRef<HTMLButtonElement>(null);
   return (
     <div className="cms-image-field">
-      <p>
-        {caption || pick(lang, "الصورة", "Image")}:{" "}
-        <bdi>{value || pick(lang, "لا توجد صورة", "No image")}</bdi>
-      </p>
+      {!hidePath && (
+        <p>
+          {caption || pick(lang, "الصورة", "Image")}:{" "}
+          <bdi>{value || pick(lang, "لا توجد صورة", "No image")}</bdi>
+        </p>
+      )}
       <div className="page-actions">
-        <button type="button" className="button button-secondary" onClick={() => setOpen(true)}>
-          {pick(lang, "اختيار من مكتبة الوسائط", "Choose from media library")}
+        <button
+          type="button"
+          ref={chooseButton}
+          className="button button-secondary"
+          onClick={() => setOpen(true)}
+        >
+          {hidePath && value
+            ? pick(lang, "تغيير الصورة من المكتبة", "Change image from library")
+            : pick(lang, "اختيار من مكتبة الوسائط", "Choose from media library")}
         </button>
         {value && (
-          <button type="button" className="text-link" onClick={() => set("")}>
+          <button
+            type="button"
+            className="text-link"
+            onClick={() => {
+              set("");
+              requestAnimationFrame(() => chooseButton.current?.focus());
+            }}
+          >
             {pick(lang, "إزالة الصورة من المسودة", "Remove draft image")}
           </button>
         )}
@@ -1473,10 +1523,11 @@ function MediaLibrary({ lang, select }: { lang: Lang; select?: (m: Media) => voi
                     {(lang === "ar" ? m.altAr : m.altEn) ||
                       pick(lang, "النص البديل ناقص", "Alt text missing")}
                   </p>
-                  <bdi>{m.id}</bdi>
+                  {!select && <bdi>{m.id}</bdi>}
                   <div className="page-actions">
                     {select ? (
                       <button
+                        type="button"
                         className="button button-secondary"
                         disabled={m.archived}
                         onClick={() => select(m)}
