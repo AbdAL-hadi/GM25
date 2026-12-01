@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import StaffProductIdentity from "../components/StaffProductIdentity";
 import { useStableListHeight } from "../hooks/useStableListHeight";
 import { editorialListFilters, productListLocation } from "../utils/editorialListLocation";
@@ -168,6 +168,12 @@ function EditorialList({
   const [searchText, setSearchText] = useState(filters.q),
     [status, setStatus] = useState(filters.status);
   const products = kind === "products";
+  const {
+    content: results,
+    minHeight,
+    preparePageChange,
+    prepareUpdate,
+  } = useStableListHeight(q.isFetching, filters.page);
   const [previewRefresh, setPreviewRefresh] = useState(0);
   useEffect(() => {
     const next = editorialListFilters(search);
@@ -198,6 +204,7 @@ function EditorialList({
         <button
           className="button button-secondary"
           onClick={async () => {
+            if (products) prepareUpdate();
             await q.refetch();
             setPreviewRefresh((previous) => previous + 1);
           }}
@@ -209,6 +216,7 @@ function EditorialList({
         className={products ? "list-toolbar staff-product-toolbar" : "list-toolbar"}
         onSubmit={(e) => {
           e.preventDefault();
+          if (products) prepareUpdate();
           navigate();
         }}
       >
@@ -261,7 +269,12 @@ function EditorialList({
           </p>
         </>
       )}
-      <EditorialListResults products={products} fetching={q.isFetching}>
+      <EditorialListResults
+        products={products}
+        fetching={q.isFetching}
+        content={results}
+        minHeight={minHeight}
+      >
         {q.isPending ? (
           products ? null : (
             <p role="status">{pick(lang, "جارٍ التحميل…", "Loading…")}</p>
@@ -269,12 +282,22 @@ function EditorialList({
         ) : q.error ? (
           <div role="alert">
             <p>{editorialFailure(q.error, lang)}</p>
-            <button onClick={() => q.refetch()}>{pick(lang, "إعادة المحاولة", "Retry")}</button>
+            <button
+              onClick={() => {
+                if (products) prepareUpdate();
+                q.refetch();
+              }}
+            >
+              {pick(lang, "إعادة المحاولة", "Retry")}
+            </button>
           </div>
         ) : (
           q.data && (
             <>
-              <p>
+              <p
+                className={products ? "staff-list-heading" : undefined}
+                tabIndex={products ? -1 : undefined}
+              >
                 <bdi>{q.data.total}</bdi> {pick(lang, "نتيجة", "results")}
               </p>
               {!q.data.items.length ? (
@@ -340,7 +363,14 @@ function EditorialList({
                   </table>
                 </div>
               )}
-              <RecordPager info={q.data} lang={lang} onPage={navigate} />
+              <RecordPager
+                info={q.data}
+                lang={lang}
+                onPage={(page) => {
+                  if (products) preparePageChange(page);
+                  navigate(page);
+                }}
+              />
             </>
           )
         )}
@@ -351,13 +381,16 @@ function EditorialList({
 function EditorialListResults({
   products,
   fetching,
+  content,
+  minHeight,
   children,
 }: {
   products: boolean;
   fetching: boolean;
+  content: RefObject<HTMLDivElement | null>;
+  minHeight?: number;
   children: ReactNode;
 }) {
-  const { content, minHeight } = useStableListHeight();
   return products ? (
     <div className="staff-product-results" style={{ minHeight }} aria-busy={fetching}>
       <div ref={content}>{children}</div>

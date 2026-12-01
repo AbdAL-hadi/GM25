@@ -124,10 +124,16 @@ async function preserved(page: Page, action: () => Promise<unknown>, loading = f
     expect(Math.abs((await page.evaluate(() => scrollY)) - before.y)).toBeLessThanOrEqual(1);
   }
   await expect(page.locator(".staff-inquiry-results")).toHaveAttribute("aria-busy", "false");
-  await expect.poll(() => page.evaluate(() => scrollY)).toBe(before.y);
+  const expectedY = await page.evaluate(
+    (y) => Math.min(y, Math.max(0, document.documentElement.scrollHeight - innerHeight)),
+    before.y,
+  );
+  const actualY = await page.evaluate(() => scrollY);
+  expect(actualY).toBeGreaterThanOrEqual(expectedY);
+  expect(actualY).toBeLessThanOrEqual(before.y);
   expect(
     await page.locator(".staff-inquiry-toolbar").evaluate((el) => el.getBoundingClientRect().top),
-  ).toBe(before.form);
+  ).toBe(before.form + before.y - actualY);
 }
 
 for (const lang of ["ar", "en"] as const) {
@@ -218,17 +224,23 @@ for (const lang of ["ar", "en"] as const) {
 
       await search.fill("missing");
       await positionForm(page);
+      const oneY = await page.evaluate(() => scrollY);
       await preserved(page, () => search.press("Enter"), true);
       await expect(search).toBeFocused();
       await expect(count).toHaveText(text("لا توجد نتائج", "0 results"));
       const zeroUrl = page.url();
       await page.evaluate(() => scrollBy({ top: 25, behavior: "instant" }));
-      await preserved(page, () => page.goBack());
+      const zeroHistoryY = await page.evaluate(() => scrollY);
+      await page.goBack();
+      await expect(page.locator(".staff-inquiry-results")).toHaveAttribute("aria-busy", "false");
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(oneY);
       expect(page.url()).toBe(oneUrl);
       await expect(search).toHaveValue("VOIC-TEST-000");
       await expect(count).toHaveText(text("نتيجة واحدة", "1 result"));
       await page.evaluate(() => scrollBy({ top: 20, behavior: "instant" }));
-      await preserved(page, () => page.goForward());
+      await page.goForward();
+      await expect(page.locator(".staff-inquiry-results")).toHaveAttribute("aria-busy", "false");
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(zeroHistoryY);
       expect(page.url()).toBe(zeroUrl);
       await expect(search).toHaveValue("missing");
 

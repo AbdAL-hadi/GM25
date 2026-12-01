@@ -194,16 +194,13 @@ export default function App() {
   useEffect(() => {
     const handlePop = () => {
       const preserveListScroll = isSameStaffList(path, window.location.pathname);
-      const scrollY = window.scrollY;
       setLocation(window.location.pathname + window.location.search);
       setMenuOpen(false);
+      // Let the browser restore each list history entry's own scroll position.
+      if (preserveListScroll) return;
       requestAnimationFrame(() =>
         window.scrollTo({
-          top: preserveListScroll
-            ? scrollY
-            : window.location.pathname === "/"
-              ? homeScroll.current
-              : 0,
+          top: window.location.pathname === "/" ? homeScroll.current : 0,
           behavior: "instant",
         }),
       );

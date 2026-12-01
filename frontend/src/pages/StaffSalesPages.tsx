@@ -195,7 +195,12 @@ function StaffInquiryList({ lang, go, search }: { lang: Lang; go: Props["go"]; s
     query = useStaffInquiryList(filters);
   const [values, setValues] = useState(filters);
   useEffect(() => setValues(staffInquiryFilters(search)), [search]);
-  const { content: results, minHeight: resultsHeight } = useStableListHeight();
+  const {
+    content: results,
+    minHeight: resultsHeight,
+    preparePageChange,
+    prepareUpdate,
+  } = useStableListHeight(query.isFetching, filters.page);
   const navigate = (patch: Partial<typeof filters>) =>
     go(withLang(staffInquiryLocation({ ...filters, ...patch }, search), lang));
   return (
@@ -212,6 +217,7 @@ function StaffInquiryList({ lang, go, search }: { lang: Lang; go: Props["go"]; s
         className="list-toolbar staff-inquiry-toolbar"
         onSubmit={(e) => {
           e.preventDefault();
+          prepareUpdate();
           navigate({ ...values, page: 1 });
         }}
       >
@@ -253,14 +259,23 @@ function StaffInquiryList({ lang, go, search }: { lang: Lang; go: Props["go"]; s
           </button>
           <AppLink
             className="text-link"
-            go={go}
+            go={(href) => {
+              prepareUpdate();
+              go(href);
+            }}
             href={withLang(staffInquiryLocation(staffInquiryFilters(""), search), lang)}
           >
             {t(lang, "مسح الفلاتر", "Clear filters")}
           </AppLink>
         </div>
       </form>
-      <button className="button button-secondary" onClick={() => query.refetch()}>
+      <button
+        className="button button-secondary"
+        onClick={() => {
+          prepareUpdate();
+          query.refetch();
+        }}
+      >
         {t(lang, "تحديث القائمة", "Refresh list")}
       </button>
       <p className="staff-inquiry-progress" role="status">
@@ -275,12 +290,21 @@ function StaffInquiryList({ lang, go, search }: { lang: Lang; go: Props["go"]; s
           {query.isPending ? null : query.error ? (
             <div role="alert">
               <p>{inquiryFailure(query.error, lang)}</p>
-              <button onClick={() => query.refetch()}>{t(lang, "إعادة المحاولة", "Retry")}</button>
+              <button
+                onClick={() => {
+                  prepareUpdate();
+                  query.refetch();
+                }}
+              >
+                {t(lang, "إعادة المحاولة", "Retry")}
+              </button>
             </div>
           ) : (
             query.data && (
               <>
-                <p role="status">{inquiryResultCount(query.data.total, lang)}</p>
+                <p role="status" className="staff-list-heading" tabIndex={-1}>
+                  {inquiryResultCount(query.data.total, lang)}
+                </p>
                 {!query.data.items.length ? (
                   <p className="shared-state">
                     {t(lang, "لا توجد استفسارات تطابق البحث.", "No inquiries match this search.")}
@@ -345,7 +369,10 @@ function StaffInquiryList({ lang, go, search }: { lang: Lang; go: Props["go"]; s
                     totalPages: query.data.totalPages,
                   }}
                   lang={lang}
-                  onPage={(page) => navigate({ page })}
+                  onPage={(page) => {
+                    preparePageChange(page);
+                    navigate({ page });
+                  }}
                 />
               </>
             )

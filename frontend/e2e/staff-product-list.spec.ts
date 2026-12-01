@@ -181,11 +181,28 @@ async function settled(page: Page) {
   await expect(page.locator('.staff-product-identity[aria-busy="true"]')).toHaveCount(0);
 }
 async function preserved(page: Page, action: () => Promise<unknown>, loading = true) {
-  const y = await page.evaluate(() => scrollY);
+  const initialY = await page.evaluate(() => scrollY);
+  await page.evaluate(() => {
+    (window as any).__listPointerY = null;
+    const capture = () => {
+      (window as any).__listPointerY = scrollY;
+    };
+    (window as any).__listPointerCapture = capture;
+    document.addEventListener("pointerdown", capture, { once: true });
+  });
   const height = await page
     .locator(".staff-product-results")
     .evaluate((el) => el.getBoundingClientRect().height);
   await action();
+  // Playwright may scroll a control into view before pointerdown. Measure the
+  // activation itself; Enter continues to use the pre-keypress position.
+  const y = await page.evaluate((initialY) => {
+    const y = (window as any).__listPointerY ?? initialY;
+    document.removeEventListener("pointerdown", (window as any).__listPointerCapture);
+    delete (window as any).__listPointerCapture;
+    delete (window as any).__listPointerY;
+    return y as number;
+  }, initialY);
   if (loading) {
     await expect(page.locator(".staff-product-results")).toHaveAttribute("aria-busy", "true");
     expect(await page.evaluate(() => scrollY)).toBe(y);
@@ -196,7 +213,13 @@ async function preserved(page: Page, action: () => Promise<unknown>, loading = t
     ).toBeGreaterThanOrEqual(height);
   }
   await settled(page);
-  await expect.poll(() => page.evaluate(() => scrollY)).toBe(y);
+  const expected = await page.evaluate(
+    (y) => Math.min(y, Math.max(0, document.documentElement.scrollHeight - innerHeight)),
+    y,
+  );
+  const actual = await page.evaluate(() => scrollY);
+  expect(actual).toBeGreaterThanOrEqual(expected);
+  expect(actual).toBeLessThanOrEqual(y);
 }
 
 for (const lang of ["ar", "en"] as const)
@@ -269,6 +292,7 @@ for (const lang of ["ar", "en"] as const)
       // Enter is a native form submission, including no-result ID/slug searches.
       await search.fill("not-an-id");
       await position(page);
+      const matchedY = await page.evaluate(() => scrollY);
       await preserved(page, () => search.press("Enter"));
       await expect(search).toBeFocused();
       await expect(rows).toHaveCount(0);
@@ -277,11 +301,16 @@ for (const lang of ["ar", "en"] as const)
       );
       const emptyUrl = page.url();
       await page.evaluate(() => scrollBy({ top: 25, behavior: "instant" }));
-      await preserved(page, () => page.goBack(), false);
+      const emptyHistoryY = await page.evaluate(() => scrollY);
+      await page.goBack();
+      await settled(page);
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(matchedY);
       expect(page.url()).toBe(matchedUrl);
       await expect(search).toHaveValue("ghazal");
       await page.evaluate(() => scrollBy({ top: 20, behavior: "instant" }));
-      await preserved(page, () => page.goForward(), false);
+      await page.goForward();
+      await settled(page);
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(emptyHistoryY);
       expect(page.url()).toBe(emptyUrl);
       await expect(search).toHaveValue("not-an-id");
 
@@ -392,7 +421,7 @@ for (const lang of ["ar", "en"] as const)
   }
 
 for (const lang of ["ar", "en"] as const) {
-  test(`${lang} mobile: keyboard table scrolling and pagination retain query and scroll`, async ({
+  test(`${lang} mobile: keyboard table scrolling and pagination reveal current results`, async ({
     page,
   }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -418,7 +447,12 @@ for (const lang of ["ar", "en"] as const) {
     const next = page.getByRole("button", { name: lang === "ar" ? "التالي" : "Next", exact: true });
     await next.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
     await next.evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
-    await preserved(page, () => page.keyboard.press("Enter"));
+    await page.keyboard.press("Enter");
+    await settled(page);
+    await expect(page.locator(".staff-list-heading")).toBeFocused();
+    expect(
+      await page.locator(".staff-list-heading").evaluate((el) => el.getBoundingClientRect().top),
+    ).toBeGreaterThanOrEqual(0);
     await expect(page.locator("tbody tr")).toHaveCount(1);
     expect(new URL(page.url()).searchParams.get("page")).toBe("2");
     expect(new URL(page.url()).searchParams.getAll("tag")).toEqual(["a", "b"]);
@@ -429,7 +463,9 @@ for (const lang of ["ar", "en"] as const) {
     });
     await previous.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "instant" }));
     await previous.evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
-    await preserved(page, () => page.keyboard.press("Enter"));
+    await page.keyboard.press("Enter");
+    await settled(page);
+    await expect(page.locator(".staff-list-heading")).toBeFocused();
     await expect(page.locator("tbody tr")).toHaveCount(10);
     expect(new URL(page.url()).searchParams.get("page")).toBe("1");
   });

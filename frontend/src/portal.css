@@ -616,9 +616,17 @@
   line-height: 1.8;
   color: #626653;
 }
-.staff-product-results {
+.staff-product-results,
+.staff-inquiry-results {
   /* Transient rows/pager must not become browser scroll anchors when replaced. */
   overflow-anchor: none;
+}
+.staff-list-heading:focus-visible {
+  outline: 2px solid #4b5b35;
+  outline-offset: 4px;
+}
+.staff-inquiry-results .shared-state {
+  min-height: 0;
 }
 .staff-product-identity {
   display: flex;

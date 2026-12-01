@@ -22,8 +22,12 @@ Native MySQL only; preserve accounts, products, submitted request fields/snapsho
 - Preserve scroll only when both the old and new pathname are `/staff/inquiries`.
   Other page navigation, including dashboard status cards, keeps its normal top/focus behavior.
   Keep the list mounted and synchronize form drafts from the URL on history changes.
-  Reserve the largest rendered results height during each list visit so loading, errors and
-  shorter results cannot collapse the document and clamp its scroll position. The loading
+  Reserve the last settled result height only while the next request is fetching; remove
+  the minimum height when it settles, including shorter/error/empty results. Permanent
+  maximum-height retention was confirmed to affect this list too and is superseded by the
+  [shared height correction](content-management.md#تصحيح-ارتفاع-القوائم-بعد-استقرار-الطلب--2026-12-01).
+  Pagination reveals the results start only when needed and restores keyboard focus there;
+  same-list back/forward uses native per-entry scroll restoration. The loading
   indicator has a fixed line of space; API failures remain explicit without local-data fallback.
 - The primary button's 200px minimum width overflowed a shared grid column that could be
   only 150px wide. A list-specific two-column/one-column responsive form now puts both actions
