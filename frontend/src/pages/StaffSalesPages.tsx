@@ -1,5 +1,5 @@
 import { ContentDashboard } from "./EditorialPages";
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import AppLink from "../components/AppLink";
 import { StaffLayout } from "../components/WorkspaceLayouts";
 import { IntegrationNotice } from "../components/Feedback";
@@ -19,7 +19,7 @@ import {
 } from "../hooks/staff-inquiries/queries";
 import { inquiryFailure } from "../hooks/inquiries/queries";
 import { submittedStatuses } from "../services/inquiries";
-import { inquiryStatus } from "../utils/inquiryLabels";
+import { inquiryResultCount, inquiryStatus } from "../utils/inquiryLabels";
 import { staffInquiryFilters, staffInquiryLocation } from "../utils/staffInquiryLocation";
 import { msg, withLang, type Lang } from "../i18n";
 const t = (lang: Lang, ar: string, en: string) => msg(lang, { ar, en });
@@ -87,7 +87,7 @@ export function StaffWorkspace({ lang, go, path, search }: Props) {
           {path === "/staff" ? (
             <StaffDashboard lang={lang} go={go} />
           ) : path === "/staff/inquiries" ? (
-            <StaffInquiryList key={search} lang={lang} go={go} search={search} />
+            <StaffInquiryList lang={lang} go={go} search={search} />
           ) : path.startsWith("/staff/inquiries/") ? (
             <StaffInquiryDetail key={path} lang={lang} id={path.split("/").at(-1) || ""} />
           ) : (
@@ -193,8 +193,23 @@ function StaffInquiryList({ lang, go, search }: { lang: Lang; go: Props["go"]; s
   const filters = staffInquiryFilters(search),
     query = useStaffInquiryList(filters);
   const [values, setValues] = useState(filters);
+  useEffect(() => setValues(staffInquiryFilters(search)), [search]);
+  const results = useRef<HTMLDivElement>(null);
+  const [resultsHeight, setResultsHeight] = useState(320);
+  useLayoutEffect(() => {
+    // Reserve the largest rendered result area for this visit, including while
+    // loading/error/empty states replace rows, so the document cannot clamp scroll.
+    const observer = new ResizeObserver(() => {
+      if (results.current) {
+        const height = Math.ceil(results.current.getBoundingClientRect().height);
+        setResultsHeight((previous) => Math.max(previous, height));
+      }
+    });
+    if (results.current) observer.observe(results.current);
+    return () => observer.disconnect();
+  }, []);
   const navigate = (patch: Partial<typeof filters>) =>
-    go(withLang(staffInquiryLocation({ ...filters, ...patch }), lang));
+    go(withLang(staffInquiryLocation({ ...filters, ...patch }, search), lang));
   return (
     <>
       <AccountHeading
@@ -206,7 +221,7 @@ function StaffInquiryList({ lang, go, search }: { lang: Lang; go: Props["go"]; s
         )}
       />
       <form
-        className="list-toolbar"
+        className="list-toolbar staff-inquiry-toolbar"
         onSubmit={(e) => {
           e.preventDefault();
           navigate({ ...values, page: 1 });
@@ -244,96 +259,111 @@ function StaffInquiryList({ lang, go, search }: { lang: Lang; go: Props["go"]; s
           <option value="desc">{t(lang, "الأحدث أولًا", "Newest first")}</option>
           <option value="asc">{t(lang, "الأقدم أولًا", "Oldest first")}</option>
         </SelectField>
-        <button className="button button-primary">{t(lang, "تطبيق البحث", "Apply search")}</button>
-        <AppLink className="text-link" go={go} href={withLang("/staff/inquiries", lang)}>
-          {t(lang, "مسح الفلاتر", "Clear filters")}
-        </AppLink>
+        <div className="staff-inquiry-actions">
+          <button type="submit" className="button button-primary">
+            {t(lang, "تطبيق البحث", "Apply search")}
+          </button>
+          <AppLink
+            className="text-link"
+            go={go}
+            href={withLang(staffInquiryLocation(staffInquiryFilters(""), search), lang)}
+          >
+            {t(lang, "مسح الفلاتر", "Clear filters")}
+          </AppLink>
+        </div>
       </form>
       <button className="button button-secondary" onClick={() => query.refetch()}>
         {t(lang, "تحديث القائمة", "Refresh list")}
       </button>
-      {query.isPending ? (
-        <p role="status">{t(lang, "جارٍ تحميل الاستفسارات…", "Loading inquiries…")}</p>
-      ) : query.error ? (
-        <div role="alert">
-          <p>{inquiryFailure(query.error, lang)}</p>
-          <button onClick={() => query.refetch()}>{t(lang, "إعادة المحاولة", "Retry")}</button>
+      <p className="staff-inquiry-progress" role="status">
+        {query.isFetching ? t(lang, "جارٍ تحميل الاستفسارات…", "Loading inquiries…") : ""}
+      </p>
+      <div
+        className="staff-inquiry-results"
+        style={{ minHeight: resultsHeight }}
+        aria-busy={query.isFetching}
+      >
+        <div ref={results}>
+          {query.isPending ? null : query.error ? (
+            <div role="alert">
+              <p>{inquiryFailure(query.error, lang)}</p>
+              <button onClick={() => query.refetch()}>{t(lang, "إعادة المحاولة", "Retry")}</button>
+            </div>
+          ) : (
+            query.data && (
+              <>
+                <p role="status">{inquiryResultCount(query.data.total, lang)}</p>
+                {!query.data.items.length ? (
+                  <p className="shared-state">
+                    {t(lang, "لا توجد استفسارات تطابق البحث.", "No inquiries match this search.")}
+                  </p>
+                ) : (
+                  <div
+                    className="responsive-table"
+                    role="region"
+                    aria-label={t(lang, "استفسارات المبيعات", "Sales inquiries")}
+                    tabIndex={0}
+                  >
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          {[
+                            t(lang, "المرجع", "Reference"),
+                            t(lang, "العميل", "Customer"),
+                            t(lang, "الوجهة", "Destination"),
+                            t(lang, "الحالة", "Status"),
+                            t(lang, "تاريخ الإرسال", "Submitted at"),
+                          ].map((x) => (
+                            <th scope="col" key={x}>
+                              {x}
+                            </th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {query.data.items.map((i) => (
+                          <tr key={i.id}>
+                            <td>
+                              <AppLink
+                                className="text-link"
+                                go={go}
+                                href={withLang(`/staff/inquiries/${i.id}`, lang)}
+                              >
+                                <bdi dir="ltr">{i.reference}</bdi>
+                              </AppLink>
+                            </td>
+                            <td>
+                              {i.customer.name}
+                              <br />
+                              {i.customer.company}
+                              <br />
+                              {i.customer.email}
+                            </td>
+                            <td>{i.destination}</td>
+                            <td>{inquiryStatus(i.status, lang)}</td>
+                            <td>
+                              <bdi dir="ltr">{date(i.submittedAt, lang)}</bdi>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                <RecordPager
+                  info={{
+                    page: filters.page,
+                    total: query.data.total,
+                    totalPages: query.data.totalPages,
+                  }}
+                  lang={lang}
+                  onPage={(page) => navigate({ page })}
+                />
+              </>
+            )
+          )}
         </div>
-      ) : (
-        query.data && (
-          <>
-            <p role="status">
-              {query.data.total} {t(lang, "نتيجة", "results")}
-            </p>
-            {!query.data.items.length ? (
-              <p className="shared-state">
-                {t(lang, "لا توجد استفسارات تطابق البحث.", "No inquiries match this search.")}
-              </p>
-            ) : (
-              <div
-                className="responsive-table"
-                role="region"
-                aria-label={t(lang, "استفسارات المبيعات", "Sales inquiries")}
-                tabIndex={0}
-              >
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      {[
-                        t(lang, "المرجع", "Reference"),
-                        t(lang, "العميل", "Customer"),
-                        t(lang, "الوجهة", "Destination"),
-                        t(lang, "الحالة", "Status"),
-                        t(lang, "تاريخ الإرسال", "Submitted at"),
-                      ].map((x) => (
-                        <th scope="col" key={x}>
-                          {x}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {query.data.items.map((i) => (
-                      <tr key={i.id}>
-                        <td>
-                          <AppLink
-                            className="text-link"
-                            go={go}
-                            href={withLang(`/staff/inquiries/${i.id}`, lang)}
-                          >
-                            <bdi dir="ltr">{i.reference}</bdi>
-                          </AppLink>
-                        </td>
-                        <td>
-                          {i.customer.name}
-                          <br />
-                          {i.customer.company}
-                          <br />
-                          {i.customer.email}
-                        </td>
-                        <td>{i.destination}</td>
-                        <td>{inquiryStatus(i.status, lang)}</td>
-                        <td>
-                          <bdi dir="ltr">{date(i.submittedAt, lang)}</bdi>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-            <RecordPager
-              info={{
-                page: filters.page,
-                total: query.data.total,
-                totalPages: query.data.totalPages,
-              }}
-              lang={lang}
-              onPage={(page) => navigate({ page })}
-            />
-          </>
-        )
-      )}
+      </div>
     </>
   );
 }

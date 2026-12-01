@@ -547,6 +547,42 @@
   gap: 15px;
   margin-bottom: 22px;
 }
+.staff-inquiry-toolbar {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+.staff-inquiry-toolbar > * {
+  min-width: 0;
+}
+.staff-inquiry-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  padding: 6px;
+}
+.staff-inquiry-actions .button {
+  min-width: min(200px, 100%);
+  max-width: 100%;
+}
+.staff-inquiry-actions .text-link {
+  max-width: 100%;
+  padding: 12px;
+  line-height: 1.5;
+}
+.staff-inquiry-actions :focus-visible {
+  outline: 2px solid #4b5b35;
+  outline-offset: 4px;
+}
+.staff-inquiry-progress {
+  min-height: 1.8em;
+  margin-block: 12px;
+  line-height: 1.8;
+}
+.staff-inquiry-results > div {
+  display: flow-root;
+}
 .responsive-table {
   width: 100%;
   margin-top: 22px;

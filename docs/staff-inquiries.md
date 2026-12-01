@@ -13,6 +13,49 @@ actions disappear and unsent text remains visible with a copy option.
 Authorized 2026-11-24 on permanent `mahmoud`, building on customer inquiries `2d89755`.
 Native MySQL only; preserve accounts, products, submitted request fields/snapshots and drafts.
 
+## List UI correction — 2026-12-01
+
+- The shared `App.go` and `popstate` handler explicitly scrolled to zero for query-only
+  inquiry navigation. The form already prevented native submission and route-heading focus
+  already used `preventScroll`. The list's `key={search}` also remounted controls on every
+  query change, losing focus and replacing the results with a short loading paragraph.
+- Preserve scroll only when both the old and new pathname are `/staff/inquiries`.
+  Other page navigation, including dashboard status cards, keeps its normal top/focus behavior.
+  Keep the list mounted and synchronize form drafts from the URL on history changes.
+  Reserve the largest rendered results height during each list visit so loading, errors and
+  shorter results cannot collapse the document and clamp its scroll position. The loading
+  indicator has a fixed line of space; API failures remain explicit without local-data fallback.
+- The primary button's 200px minimum width overflowed a shared grid column that could be
+  only 150px wide. A list-specific two-column/one-column responsive form now puts both actions
+  in a full-width wrapping group with padding, gaps and visible keyboard focus outlines.
+- Applying filters/sort still uses click or Enter and resets page to 1; changing the sort
+  select alone still stages the value until submission. Clearing restores the original
+  defaults, including page size 10. URL edits retain language and unrelated/repeated parameters;
+  only known filters are sent to the unchanged API. History entries remain navigable.
+- Result counts use English singular/plural and Arabic zero, one, two, few, many and other
+  forms, with localized Arabic digits.
+
+Verification uses `frontend/e2e/staff-inquiry-list.spec.ts` with browser-local HTTP fixtures
+for session/access/list/statistics and preserved baseline header/footer content. It creates
+no real account/session, bypasses no real MFA endpoint and writes no database data. From
+`frontend/`, run against the existing frontend without managing any servers:
+
+```powershell
+$env:VOIC_E2E_EXTERNAL_SERVERS='yes'
+pnpm.cmd exec playwright test e2e/staff-inquiry-list.spec.ts --workers=1
+```
+
+The six Chrome cases cover Arabic/English at 320, 390 and 1440px: click/Enter while scrolled
+to the form, clear, refresh, staged sorting, pagination reset, exact destination/status filters,
+zero/one/two/multiple results, delayed responses, explicit failed refresh/recovery, retained
+focus, non-overlapping controls/outlines, history and dashboard status-card navigation.
+All six cases and scoped axe scans of the form/results pass; screenshots were visually
+reviewed and are saved only under ignored `.tmp/`.
+Unit coverage includes every Arabic plural category and repeated URL parameters. Frontend
+unit tests (17/17), typecheck and build pass. No backend changes, migration, server restart,
+dependency installation, Docker operation or deployment is part of this correction. Vite
+loads the frontend changes through its existing hot reload; no restart is needed.
+
 ## Decisions before implementation
 
 - Administrator and sales may read submitted inquiries; content editors, customers and

@@ -192,18 +192,24 @@ export default function App() {
 
   useEffect(() => {
     const handlePop = () => {
+      const preserveListScroll = path === "/staff/inquiries" && window.location.pathname === path;
+      const scrollY = window.scrollY;
       setLocation(window.location.pathname + window.location.search);
       setMenuOpen(false);
       requestAnimationFrame(() =>
         window.scrollTo({
-          top: window.location.pathname === "/" ? homeScroll.current : 0,
+          top: preserveListScroll
+            ? scrollY
+            : window.location.pathname === "/"
+              ? homeScroll.current
+              : 0,
           behavior: "instant",
         }),
       );
     };
     window.addEventListener("popstate", handlePop);
     return () => window.removeEventListener("popstate", handlePop);
-  }, []);
+  }, [path]);
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -282,11 +288,15 @@ export default function App() {
   }, [menuOpen]);
 
   function go(href: string) {
-    routeFocus.current = href.split("?")[0] !== path;
+    const nextPath = new URL(href, window.location.origin).pathname;
+    const preserveListScroll = path === "/staff/inquiries" && nextPath === path;
+    routeFocus.current = nextPath !== path;
     if (path === "/") homeScroll.current = window.scrollY;
     window.history.pushState(null, "", href);
     setLocation(window.location.pathname + window.location.search);
     setMenuOpen(false);
+    // Filtering this list updates history without navigating to a different page.
+    if (preserveListScroll) return;
     requestAnimationFrame(() => {
       window.scrollTo({
         top: href.split("?")[0] === "/" ? homeScroll.current : 0,

@@ -10,10 +10,11 @@ export function staffInquiryFilters(search: string): StaffFilters {
     pageSize: Number(p.get("pageSize") || 10),
   };
 }
-export function staffInquiryLocation(filters: StaffFilters) {
-  return `/staff/inquiries?${new URLSearchParams(
-    Object.entries(filters)
-      .filter(([, v]) => v !== "")
-      .map(([k, v]) => [k, String(v)]),
-  )}`;
+export function staffInquiryLocation(filters: StaffFilters, search = "") {
+  const params = new URLSearchParams(search);
+  for (const [key, value] of Object.entries(filters)) {
+    if (value === "") params.delete(key);
+    else params.set(key, String(value));
+  }
+  return `/staff/inquiries?${params}`;
 }

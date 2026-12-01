@@ -1,4 +1,21 @@
 import { msg, type Lang } from "../i18n";
+export function inquiryResultCount(total: number, lang: Lang) {
+  if (lang === "en") return `${total} ${total === 1 ? "result" : "results"}`;
+  const count = new Intl.NumberFormat("ar-PS").format(total);
+  switch (new Intl.PluralRules("ar").select(total)) {
+    case "zero":
+      return "لا توجد نتائج";
+    case "one":
+      return "نتيجة واحدة";
+    case "two":
+      return "نتيجتان";
+    case "few":
+      return `${count} نتائج`;
+    default:
+      return `${count} نتيجة`;
+  }
+}
+
 export function inquiryStatus(status: string, lang: Lang) {
   const labels: Record<string, { ar: string; en: string }> = {
     draft: { ar: "مسودة", en: "Draft" },
