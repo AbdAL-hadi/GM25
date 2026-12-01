@@ -62,3 +62,11 @@ export const mediaPreview = (m: Media) =>
   m.source === "original"
     ? m.url
     : new URL(`${root}/media/${encodeURIComponent(m.id)}/preview`, editorialBase()).href;
+
+export const draftImagePreview = (image: string) =>
+  image.startsWith("/api/v1/media/")
+    ? new URL(
+        `${root}/media/${image.split("/").pop()!.replace(".webp", "")}/preview`,
+        editorialBase(),
+      ).href
+    : image;

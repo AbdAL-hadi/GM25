@@ -1,5 +1,6 @@
 import { ContentDashboard } from "./EditorialPages";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { useStableListHeight } from "../hooks/useStableListHeight";
 import AppLink from "../components/AppLink";
 import { StaffLayout } from "../components/WorkspaceLayouts";
 import { IntegrationNotice } from "../components/Feedback";
@@ -194,20 +195,7 @@ function StaffInquiryList({ lang, go, search }: { lang: Lang; go: Props["go"]; s
     query = useStaffInquiryList(filters);
   const [values, setValues] = useState(filters);
   useEffect(() => setValues(staffInquiryFilters(search)), [search]);
-  const results = useRef<HTMLDivElement>(null);
-  const [resultsHeight, setResultsHeight] = useState(320);
-  useLayoutEffect(() => {
-    // Reserve the largest rendered result area for this visit, including while
-    // loading/error/empty states replace rows, so the document cannot clamp scroll.
-    const observer = new ResizeObserver(() => {
-      if (results.current) {
-        const height = Math.ceil(results.current.getBoundingClientRect().height);
-        setResultsHeight((previous) => Math.max(previous, height));
-      }
-    });
-    if (results.current) observer.observe(results.current);
-    return () => observer.disconnect();
-  }, []);
+  const { content: results, minHeight: resultsHeight } = useStableListHeight();
   const navigate = (patch: Partial<typeof filters>) =>
     go(withLang(staffInquiryLocation({ ...filters, ...patch }, search), lang));
   return (

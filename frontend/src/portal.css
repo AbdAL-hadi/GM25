@@ -575,13 +575,102 @@
   outline: 2px solid #4b5b35;
   outline-offset: 4px;
 }
-.staff-inquiry-progress {
+.staff-inquiry-progress,
+.staff-list-progress {
   min-height: 1.8em;
   margin-block: 12px;
   line-height: 1.8;
 }
-.staff-inquiry-results > div {
+.staff-inquiry-results > div,
+.staff-product-results > div {
   display: flow-root;
+}
+.staff-product-toolbar {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+}
+.staff-product-toolbar > * {
+  min-width: 0;
+}
+.staff-product-toolbar > .staff-product-actions {
+  grid-column: 1 / -1;
+}
+.staff-product-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  padding: 6px;
+}
+.staff-product-actions .button {
+  min-width: min(200px, 100%);
+  max-width: 100%;
+}
+.staff-product-actions :focus-visible,
+.staff-product-link:focus-visible {
+  outline: 2px solid #4b5b35;
+  outline-offset: 4px;
+}
+.staff-product-source {
+  margin-block: 16px;
+  line-height: 1.8;
+  color: #626653;
+}
+.staff-product-results {
+  /* Transient rows/pager must not become browser scroll anchors when replaced. */
+  overflow-anchor: none;
+}
+.staff-product-identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 280px;
+  min-height: 116px;
+}
+.staff-product-thumbnail {
+  flex: 0 0 72px;
+  width: 72px;
+  height: 80px;
+  display: grid;
+  place-items: center;
+  padding: 4px;
+  background: #faf7e8;
+  border: 1px solid #dddfcc;
+  border-radius: 6px;
+  text-align: center;
+}
+.staff-product-thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.staff-product-caption {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.staff-product-caption small {
+  color: #626653;
+  line-height: 1.8;
+}
+.staff-product-link {
+  display: grid;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.staff-product-link bdi {
+  font-size: 12px;
+}
+@media (max-width: 560px) {
+  .staff-product-identity {
+    min-width: 220px;
+    gap: 12px;
+  }
+  .staff-product-thumbnail {
+    flex-basis: 56px;
+    width: 56px;
+    height: 72px;
+  }
 }
 .responsive-table {
   width: 100%;

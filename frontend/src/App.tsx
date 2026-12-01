@@ -2,6 +2,7 @@ import { queryClient } from "./services/queryClient";
 import { usePublishedPage } from "./hooks/content/queries";
 import ContentStatus from "./components/ContentStatus";
 import { updatePageMetadata } from "./utils/pageMetadata";
+import { isSameStaffList } from "./utils/staffListNavigation";
 import { sizeLabel } from "./utils/productLabels";
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from "react";
 import { assets } from "./catalog";
@@ -192,7 +193,7 @@ export default function App() {
 
   useEffect(() => {
     const handlePop = () => {
-      const preserveListScroll = path === "/staff/inquiries" && window.location.pathname === path;
+      const preserveListScroll = isSameStaffList(path, window.location.pathname);
       const scrollY = window.scrollY;
       setLocation(window.location.pathname + window.location.search);
       setMenuOpen(false);
@@ -289,7 +290,7 @@ export default function App() {
 
   function go(href: string) {
     const nextPath = new URL(href, window.location.origin).pathname;
-    const preserveListScroll = path === "/staff/inquiries" && nextPath === path;
+    const preserveListScroll = isSameStaffList(path, nextPath);
     routeFocus.current = nextPath !== path;
     if (path === "/") homeScroll.current = window.scrollY;
     window.history.pushState(null, "", href);

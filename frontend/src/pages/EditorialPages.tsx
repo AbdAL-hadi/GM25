@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import StaffProductIdentity from "../components/StaffProductIdentity";
+import { useStableListHeight } from "../hooks/useStableListHeight";
+import { editorialListFilters, productListLocation } from "../utils/editorialListLocation";
 import AppLink from "../components/AppLink";
 import Modal from "../Modal";
 import { StaffLayout } from "../components/WorkspaceLayouts";
@@ -15,7 +18,7 @@ import {
   editorialFailure,
 } from "../hooks/editorial/queries";
 import {
-  editorialBase,
+  draftImagePreview,
   mediaPreview,
   type Body,
   type ContentKind,
@@ -138,7 +141,13 @@ export default function EditorialWorkspace({ lang, go, path, search }: Props) {
       ) : id ? (
         <EditorRoute key={`${kind}:${id}`} kind={kind} id={id} lang={lang} go={go} />
       ) : (
-        <EditorialList key={kind + search} kind={kind} lang={lang} go={go} search={search} />
+        <EditorialList
+          key={kind === "products" ? kind : kind + search}
+          kind={kind}
+          lang={lang}
+          go={go}
+          search={search}
+        />
       )}
     </StaffLayout>
   );
@@ -154,26 +163,29 @@ function EditorialList({
   go: Props["go"];
   search: string;
 }) {
-  const p = new URLSearchParams(search),
-    filters = {
-      q: p.get("q") || "",
-      status: p.get("status") || "",
-      page: Number(p.get("page") || 1),
-      pageSize: 10,
-    },
+  const filters = editorialListFilters(search),
     q = useEditorialList(kind, filters);
   const [searchText, setSearchText] = useState(filters.q),
     [status, setStatus] = useState(filters.status);
+  const products = kind === "products";
+  const [previewRefresh, setPreviewRefresh] = useState(0);
+  useEffect(() => {
+    const next = editorialListFilters(search);
+    setSearchText(next.q);
+    setStatus(next.status);
+  }, [search]);
   const navigate = (page = 1) =>
     go(
       withLang(
-        `/staff/${route(kind)}?${new URLSearchParams({ q: searchText, status, page: String(page) })}`,
+        products
+          ? productListLocation(search, { ...filters, q: searchText, status, page })
+          : `/staff/${route(kind)}?${new URLSearchParams({ q: searchText, status, page: String(page) })}`,
         lang,
       ),
     );
   return (
     <>
-      <div className="page-actions">
+      <div className={products ? "page-actions staff-product-actions" : "page-actions"}>
         {kind !== "pages" && (
           <AppLink
             className="button button-primary"
@@ -183,12 +195,18 @@ function EditorialList({
             {pick(lang, "إنشاء مسودة", "Create draft")}
           </AppLink>
         )}
-        <button className="button button-secondary" onClick={() => q.refetch()}>
+        <button
+          className="button button-secondary"
+          onClick={async () => {
+            await q.refetch();
+            setPreviewRefresh((previous) => previous + 1);
+          }}
+        >
           {pick(lang, "تحديث", "Refresh")}
         </button>
       </div>
       <form
-        className="list-toolbar"
+        className={products ? "list-toolbar staff-product-toolbar" : "list-toolbar"}
         onSubmit={(e) => {
           e.preventDefault();
           navigate();
@@ -217,66 +235,135 @@ function EditorialList({
             </option>
           ))}
         </SelectField>
-        <button className="button button-secondary">{pick(lang, "تطبيق", "Apply")}</button>
+        {products ? (
+          <div className="staff-product-actions">
+            <button type="submit" className="button button-secondary">
+              {pick(lang, "تطبيق", "Apply")}
+            </button>
+          </div>
+        ) : (
+          <button type="submit" className="button button-secondary">
+            {pick(lang, "تطبيق", "Apply")}
+          </button>
+        )}
       </form>
-      {q.isPending ? (
-        <p role="status">{pick(lang, "جارٍ التحميل…", "Loading…")}</p>
-      ) : q.error ? (
-        <div role="alert">
-          <p>{editorialFailure(q.error, lang)}</p>
-          <button onClick={() => q.refetch()}>{pick(lang, "إعادة المحاولة", "Retry")}</button>
-        </div>
-      ) : (
-        q.data && (
-          <>
-            <p>
-              <bdi>{q.data.total}</bdi> {pick(lang, "نتيجة", "results")}
-            </p>
-            {!q.data.items.length ? (
-              <p>{pick(lang, "لا توجد سجلات تطابق البحث.", "No records match this search.")}</p>
-            ) : (
-              <div className="responsive-table">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      {[
-                        pick(lang, "المعرف", "ID"),
-                        pick(lang, "النسخة", "Version"),
-                        pick(lang, "الحالة", "State"),
-                      ].map((x) => (
-                        <th key={x}>{x}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {q.data.items.map((i) => (
-                      <tr key={i.id}>
-                        <td>
-                          <AppLink go={go} href={withLang(`/staff/${route(kind)}/${i.id}`, lang)}>
-                            <bdi>{i.id}</bdi>
-                          </AppLink>
-                        </td>
-                        <td>{i.version}</td>
-                        <td>
-                          {i.archived
-                            ? pick(lang, "مؤرشف", "Archived")
-                            : i.review
-                              ? pick(lang, "بانتظار المراجعة", "In review")
-                              : i.changed
-                                ? pick(lang, "مسودة غير منشورة", "Unpublished draft")
-                                : pick(lang, "منشور", "Published")}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+      {products && (
+        <>
+          <p className="staff-product-source">
+            {pick(
+              lang,
+              "الاسم والصورة من مراجعة المسودة المحفوظة الموضحة لكل منتج، وقد تختلف عن المحتوى المنشور. البحث بالمعرف أو الرابط فقط.",
+              "Names and images use each product’s saved draft revision, shown below, and may differ from published content. Search matches ID or slug only.",
             )}
-            <RecordPager info={q.data} lang={lang} onPage={navigate} />
-          </>
-        )
+          </p>
+          <p className="staff-list-progress" role="status">
+            {q.isFetching ? pick(lang, "جارٍ تحميل المنتجات…", "Loading products…") : ""}
+          </p>
+        </>
       )}
+      <EditorialListResults products={products} fetching={q.isFetching}>
+        {q.isPending ? (
+          products ? null : (
+            <p role="status">{pick(lang, "جارٍ التحميل…", "Loading…")}</p>
+          )
+        ) : q.error ? (
+          <div role="alert">
+            <p>{editorialFailure(q.error, lang)}</p>
+            <button onClick={() => q.refetch()}>{pick(lang, "إعادة المحاولة", "Retry")}</button>
+          </div>
+        ) : (
+          q.data && (
+            <>
+              <p>
+                <bdi>{q.data.total}</bdi> {pick(lang, "نتيجة", "results")}
+              </p>
+              {!q.data.items.length ? (
+                <p>{pick(lang, "لا توجد سجلات تطابق البحث.", "No records match this search.")}</p>
+              ) : (
+                <div
+                  className="responsive-table"
+                  role={products ? "region" : undefined}
+                  tabIndex={products ? 0 : undefined}
+                  aria-label={products ? pick(lang, "قائمة المنتجات", "Product list") : undefined}
+                >
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        {[
+                          products
+                            ? pick(lang, "المنتج والمعرف", "Product and ID")
+                            : pick(lang, "المعرف", "ID"),
+                          pick(lang, "النسخة", "Version"),
+                          pick(lang, "الحالة", "State"),
+                        ].map((x) => (
+                          <th scope="col" key={x}>
+                            {x}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {q.data.items.map((i) => (
+                        <tr key={i.id}>
+                          <td>
+                            {products ? (
+                              <StaffProductIdentity
+                                id={i.id}
+                                version={i.version}
+                                updatedAt={i.updatedAt}
+                                refresh={previewRefresh}
+                                lang={lang}
+                                go={go}
+                              />
+                            ) : (
+                              <AppLink
+                                go={go}
+                                href={withLang(`/staff/${route(kind)}/${i.id}`, lang)}
+                              >
+                                <bdi>{i.id}</bdi>
+                              </AppLink>
+                            )}
+                          </td>
+                          <td>{i.version}</td>
+                          <td>
+                            {i.archived
+                              ? pick(lang, "مؤرشف", "Archived")
+                              : i.review
+                                ? pick(lang, "بانتظار المراجعة", "In review")
+                                : i.changed
+                                  ? pick(lang, "مسودة غير منشورة", "Unpublished draft")
+                                  : pick(lang, "منشور", "Published")}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+              <RecordPager info={q.data} lang={lang} onPage={navigate} />
+            </>
+          )
+        )}
+      </EditorialListResults>
     </>
+  );
+}
+function EditorialListResults({
+  products,
+  fetching,
+  children,
+}: {
+  products: boolean;
+  fetching: boolean;
+  children: ReactNode;
+}) {
+  const { content, minHeight } = useStableListHeight();
+  return products ? (
+    <div className="staff-product-results" style={{ minHeight }} aria-busy={fetching}>
+      <div ref={content}>{children}</div>
+    </div>
+  ) : (
+    <>{children}</>
   );
 }
 function EditorRoute({
@@ -1171,14 +1258,7 @@ function DraftPreview({ body, lang }: { body: Body; lang: Lang }) {
       <img
         crossOrigin="use-credentials"
         className="cms-media-preview"
-        src={
-          v.startsWith("/api/v1/media/")
-            ? new URL(
-                `/api/v1/staff/content/media/${v.split("/").pop()!.replace(".webp", "")}/preview`,
-                editorialBase(),
-              ).href
-            : v
-        }
+        src={draftImagePreview(v)}
         alt={pick(lang, "معاينة صورة المسودة", "Draft image preview")}
       />
     ) : (
