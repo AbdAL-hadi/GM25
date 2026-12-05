@@ -12,6 +12,8 @@
     "test": "tsc -p tsconfig.test.json && node --test .test-dist/test/*.test.js",
     "mongodb:ping": "tsc -p tsconfig.json --outDir .tmp/mongodb-tools && node .tmp/mongodb-tools/database/mongodb/manage.js ping",
     "mongodb:catalog": "tsc -p tsconfig.json --outDir .tmp/mongodb-tools && node .tmp/mongodb-tools/database/mongodb/manage.js catalog",
+    "mongodb:content": "tsc -p tsconfig.json --outDir .tmp/mongodb-content-build && node .tmp/mongodb-content-build/content/mongo-editorial.manage.js",
+    "test:mongodb:content": "tsc -p tsconfig.test.json && node --test .test-dist/test/mongodb-content.integration.js",
     "mongodb:rehearsal": "tsc -p tsconfig.json --outDir .tmp/mongodb-rehearsal-build && node .tmp/mongodb-rehearsal-build/catalog/catalog-rehearsal.js",
     "test:mongodb": "tsc -p tsconfig.test.json && node --test .test-dist/test/mongodb-catalog.integration.js",
     "db:check": "pnpm build && node dist/database/manage.js check",
