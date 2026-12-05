@@ -1,8 +1,15 @@
 # VOIC platform current state
 
-Inspected: 2026-11-29. Application baseline:
+Original application baseline:
 `9c9c0310b74c3df34a10ad2828104bf9bc94e897` (`chore: import VOIC frontend baseline`).
 Repository: <https://github.com/Abo-AL-Yaseen/voic-platform>.
+
+## MongoDB Atlas foundation and catalog reader — 2026-12-05
+
+The approved migration starts with an opt-in NestJS MongoDB client, versioned catalog schema
+definitions and an internal reader. The public routes and existing workflows use the MySQL
+runtime. The install, verification commands and remaining migration work are documented in
+[MongoDB catalog phase one](mongodb-catalog.md). Earlier sections record the MySQL baseline.
 
 ## Customer email codes — 2026-11-29
 

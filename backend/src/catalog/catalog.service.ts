@@ -5,17 +5,8 @@ import {
   ServiceUnavailableException,
   BadRequestException,
 } from "@nestjs/common";
-import { In, type DataSource } from "typeorm";
-import { DATABASE_SOURCE, DatabaseService } from "../database/database.service.js";
-import { ENVIRONMENT } from "../config/configuration.module.js";
-import type { Environment } from "../config/environment.js";
-import {
-  CatalogProduct,
-  CatalogTranslation,
-  CatalogTerm,
-  CatalogPackage,
-  type Locale,
-} from "./catalog.entities.js";
+import type { CatalogPackage, Locale } from "./catalog.entities.js";
+import { PUBLIC_CATALOG_READER, type CatalogReader } from "./catalog-reader.js";
 import { normalize, type CatalogQuery } from "./catalog.query.js";
 
 export type PublicProduct = {
@@ -49,149 +40,132 @@ export type PublicProduct = {
 @Injectable()
 export class CatalogService {
   constructor(
-    @Inject(DATABASE_SOURCE) private readonly source: DataSource,
-    private readonly database: DatabaseService,
-    @Inject(ENVIRONMENT) private readonly env: Environment,
+    @Inject(PUBLIC_CATALOG_READER) private readonly reader: CatalogReader,
   ) {}
 
   private async snapshot(lang: Locale) {
-    if (!(await this.database.isReady())) throw new ServiceUnavailableException();
     try {
-      return await this.source.transaction("REPEATABLE READ", async (manager) => {
-        const rows = await manager.find(CatalogProduct, {
-          where:
-            this.env.nodeEnv === "production"
-              ? { published: true, approvalScope: "approved" }
-              : { published: true, approvalScope: In(["development", "approved"]) },
-          order: { referenceOrder: "ASC", id: "ASC" },
+      const { rows, translations, terms, packages } = await this.reader.read();
+      const term = (kind: string, id: string) =>
+        terms.find((t) => t.kind === kind && t.id === id);
+      const projected = rows.flatMap((row) => {
+        const category = term("category", row.categoryKey),
+          brand = term("brand", row.brandKey);
+        if (!category || !brand) return [];
+        const tr = (locale: Locale) =>
+          translations.find((t) => t.productId === row.id && t.locale === locale);
+        const field = (locale: Locale, key: "name" | "description" | "ingredients") => {
+          const f = tr(locale)?.fields[key];
+          return f?.published ? (f.value ?? "") : "";
+        };
+        const availableLocales = (["ar", "en"] as Locale[]).filter(
+          (l) => field(l, "name") && field(l, "description"),
+        );
+        const available = availableLocales.includes(lang);
+        const pack = packages.filter(
+          (p) => p.productId === row.id && p[lang === "ar" ? "sizeAr" : "sizeEn"],
+        );
+        const useKeys = row.useKeys.filter((id) => term("usage", id));
+        const displayUses = row.displayUseKeys.filter((id) => term("usage", id));
+        const product: PublicProduct = {
+          id: row.id,
+          slug: row.slug,
+          translationAvailable: available,
+          availableLocales,
+          name: field("ar", "name"),
+          englishName: field("en", "name"),
+          description: field("ar", "description"),
+          descriptionEn: field("en", "description"),
+          brand: brand.ar,
+          brandEn: brand.en,
+          brandKey: brand.id,
+          category: category.ar,
+          categoryKey: category.id,
+          categoryLabel: category[lang],
+          useKeys,
+          useLabels: Object.fromEntries(useKeys.map((id) => [id, term("usage", id)![lang]])),
+          uses: displayUses.map((id) => term("usage", id)!.ar),
+          sizes: [...new Set(pack.map((p) => p.sizeAr))],
+          packageOptions: pack
+            .filter((p) => p.amount !== null && p.unit !== null)
+            .map((p) => ({
+              id: p.id,
+              label: [
+                lang === "ar" ? p.sizeAr : p.sizeEn,
+                p.packagingPublished ? (lang === "ar" ? p.packagingAr : p.packagingEn) : null,
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            })),
+          sizeLabels: Object.fromEntries(
+            pack.map((p) => [p.sizeAr, lang === "ar" ? p.sizeAr : p.sizeEn]),
+          ),
+          packagingLabels: Object.fromEntries(
+            pack
+              .filter(
+                (p) => p.packagingPublished && p.packagingAr && (lang === "ar" || p.packagingEn),
+              )
+              .map((p) => [p.packagingAr!, lang === "ar" ? p.packagingAr! : p.packagingEn!]),
+          ),
+          ...(pack.some(
+            (p) => p.packagingPublished && p.packagingAr && (lang === "ar" || p.packagingEn),
+          )
+            ? {
+                packaging: pack
+                  .filter(
+                    (p) =>
+                      p.packagingPublished && p.packagingAr && (lang === "ar" || p.packagingEn),
+                  )
+                  .map((p) => p.packagingAr!),
+              }
+            : {}),
+          ...(row.imagePublished &&
+          row.image &&
+          !row.image.includes("..") &&
+          /^\/(?:assets\/[a-zA-Z0-9/_.-]+|api\/v1\/media\/[a-f0-9-]{36}\.webp)$/.test(row.image)
+            ? { image: row.image }
+            : {}),
+          ...(field("ar", "ingredients") ? { ingredientsAr: field("ar", "ingredients") } : {}),
+          ...(field("en", "ingredients") ? { ingredientsEn: field("en", "ingredients") } : {}),
+        };
+        // Missing essential translation retains identity/counts, with no implicit fallback.
+        if (!available) {
+          product.name = "";
+          product.englishName = "";
+          product.description = "";
+          product.descriptionEn = "";
+          product.sizes = [];
+          product.packageOptions = [];
+          product.useKeys = [];
+          product.uses = [];
+          product.useLabels = {};
+          product.sizeLabels = {};
+          product.packagingLabels = {};
+          delete product.packaging;
+          delete product.ingredientsAr;
+          delete product.ingredientsEn;
+          delete product.image;
+        }
+        const aliases = (["ar", "en"] as Locale[]).flatMap((l) => {
+          const f = tr(l)?.fields.aliases;
+          return f?.published ? f.value : [];
         });
-        const translations = await manager.find(CatalogTranslation, { where: { published: true } });
-        const terms = await manager.find(CatalogTerm, { where: { published: true } });
-        const packages = await manager.find(CatalogPackage, {
-          where: { published: true },
-          order: { position: "ASC", id: "ASC" },
-        });
-        const term = (kind: string, id: string) =>
-          terms.find((t) => t.kind === kind && t.id === id);
-        const projected = rows.flatMap((row) => {
-          const category = term("category", row.categoryKey),
-            brand = term("brand", row.brandKey);
-          if (!category || !brand) return [];
-          const tr = (locale: Locale) =>
-            translations.find((t) => t.productId === row.id && t.locale === locale);
-          const field = (locale: Locale, key: "name" | "description" | "ingredients") => {
-            const f = tr(locale)?.fields[key];
-            return f?.published ? (f.value ?? "") : "";
-          };
-          const availableLocales = (["ar", "en"] as Locale[]).filter(
-            (l) => field(l, "name") && field(l, "description"),
-          );
-          const available = availableLocales.includes(lang);
-          const pack = packages.filter(
-            (p) => p.productId === row.id && p[lang === "ar" ? "sizeAr" : "sizeEn"],
-          );
-          const useKeys = row.useKeys.filter((id) => term("usage", id));
-          const displayUses = row.displayUseKeys.filter((id) => term("usage", id));
-          const product: PublicProduct = {
-            id: row.id,
-            slug: row.slug,
-            translationAvailable: available,
-            availableLocales,
-            name: field("ar", "name"),
-            englishName: field("en", "name"),
-            description: field("ar", "description"),
-            descriptionEn: field("en", "description"),
-            brand: brand.ar,
-            brandEn: brand.en,
-            brandKey: brand.id,
-            category: category.ar,
-            categoryKey: category.id,
-            categoryLabel: category[lang],
-            useKeys,
-            useLabels: Object.fromEntries(useKeys.map((id) => [id, term("usage", id)![lang]])),
-            uses: displayUses.map((id) => term("usage", id)!.ar),
-            sizes: [...new Set(pack.map((p) => p.sizeAr))],
-            packageOptions: pack
-              .filter((p) => p.amount !== null && p.unit !== null)
-              .map((p) => ({
-                id: p.id,
-                label: [
-                  lang === "ar" ? p.sizeAr : p.sizeEn,
-                  p.packagingPublished ? (lang === "ar" ? p.packagingAr : p.packagingEn) : null,
-                ]
-                  .filter(Boolean)
-                  .join(" · "),
-              })),
-            sizeLabels: Object.fromEntries(
-              pack.map((p) => [p.sizeAr, lang === "ar" ? p.sizeAr : p.sizeEn]),
-            ),
-            packagingLabels: Object.fromEntries(
-              pack
-                .filter(
-                  (p) => p.packagingPublished && p.packagingAr && (lang === "ar" || p.packagingEn),
-                )
-                .map((p) => [p.packagingAr!, lang === "ar" ? p.packagingAr! : p.packagingEn!]),
-            ),
-            ...(pack.some(
-              (p) => p.packagingPublished && p.packagingAr && (lang === "ar" || p.packagingEn),
-            )
-              ? {
-                  packaging: pack
-                    .filter(
-                      (p) =>
-                        p.packagingPublished && p.packagingAr && (lang === "ar" || p.packagingEn),
-                    )
-                    .map((p) => p.packagingAr!),
-                }
-              : {}),
-            ...(row.imagePublished &&
-            row.image &&
-            !row.image.includes("..") &&
-            /^\/(?:assets\/[a-zA-Z0-9/_.-]+|api\/v1\/media\/[a-f0-9-]{36}\.webp)$/.test(row.image)
-              ? { image: row.image }
-              : {}),
-            ...(field("ar", "ingredients") ? { ingredientsAr: field("ar", "ingredients") } : {}),
-            ...(field("en", "ingredients") ? { ingredientsEn: field("en", "ingredients") } : {}),
-          };
-          // Missing essential translation retains identity/counts, with no implicit fallback.
-          if (!available) {
-            product.name = "";
-            product.englishName = "";
-            product.description = "";
-            product.descriptionEn = "";
-            product.sizes = [];
-            product.packageOptions = [];
-            product.useKeys = [];
-            product.uses = [];
-            product.useLabels = {};
-            product.sizeLabels = {};
-            product.packagingLabels = {};
-            delete product.packaging;
-            delete product.ingredientsAr;
-            delete product.ingredientsEn;
-            delete product.image;
-          }
-          const aliases = (["ar", "en"] as Locale[]).flatMap((l) => {
-            const f = tr(l)?.fields.aliases;
-            return f?.published ? f.value : [];
-          });
-          const search = normalize(
-            [
-              field("ar", "name"),
-              field("en", "name"),
-              field("ar", "description"),
-              field("en", "description"),
-              brand.ar,
-              brand.en,
-              category.ar,
-              category.en,
-              ...aliases,
-            ].join(" "),
-          );
-          return [{ product, search, row, pack, displayUses, useKeys }];
-        });
-        return { projected, terms };
+        const search = normalize(
+          [
+            field("ar", "name"),
+            field("en", "name"),
+            field("ar", "description"),
+            field("en", "description"),
+            brand.ar,
+            brand.en,
+            category.ar,
+            category.en,
+            ...aliases,
+          ].join(" "),
+        );
+        return [{ product, search, row, pack, displayUses, useKeys }];
       });
+      return { projected, terms };
     } catch {
       throw new ServiceUnavailableException();
     }
