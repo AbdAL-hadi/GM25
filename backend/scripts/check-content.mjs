@@ -14,7 +14,7 @@ import {
 } from "../.tmp/auth-build/content/content.entities.js";
 import { importDevelopmentContent } from "../.tmp/auth-build/content/import.js";
 import { ContentService } from "../.tmp/auth-build/content/content.service.js";
-import { CatalogService } from "../.tmp/auth-build/catalog/catalog.service.js";
+import { MySqlCatalogReader } from "../.tmp/auth-build/catalog/mysql-catalog.reader.js";
 import { ContentWorkspace1795532400000 } from "../.tmp/auth-build/database/migrations/1795532400000-ContentWorkspace.js";
 export async function checkContent({ app, source, base, front, password }) {
   let stage = "editor identities and role guards";
@@ -187,13 +187,13 @@ export async function checkContent({ app, source, base, front, password }) {
     assert.ok(r.approvedBy);
     assert.equal(r.publishedId, r.draftId);
     // Production projection accepts only an explicitly approved revision, never imported baselines.
-    const catalog = app.get(CatalogService),
-      mode = catalog.env;
-    catalog.env = { ...mode, nodeEnv: "production" };
+    const catalogReader = app.get(MySqlCatalogReader),
+      mode = catalogReader.env;
+    catalogReader.env = { ...mode, nodeEnv: "production" };
     try {
       assert.equal((await anon.call("/products?pageSize=50")).total, 0);
     } finally {
-      catalog.env = mode;
+      catalogReader.env = mode;
     }
     r = await action(editor, r, "review");
     r = await action(admin, r, "publish", undefined, {
@@ -201,11 +201,11 @@ export async function checkContent({ app, source, base, front, password }) {
       confirmation: "APPROVE BOTH LOCALES",
     });
     assert.equal(r.approvalScope, "approved");
-    catalog.env = { ...mode, nodeEnv: "production" };
+    catalogReader.env = { ...mode, nodeEnv: "production" };
     try {
       assert.equal((await anon.call("/products?pageSize=50")).total, 1);
     } finally {
-      catalog.env = mode;
+      catalogReader.env = mode;
     }
     stage = "concurrent revisions stable packaging and relationships";
     const raceBody = { ...r.draft.body, descriptionEn: "Concurrent synthetic draft" };
