@@ -37,11 +37,10 @@ documentation. Work directly with Codex and the ordinary project documentation.
 
 ## Workflow and verification
 
-- Use the permanent working branch `mahmoud` for all VOIC work. Do not create feature/task
-  branches. Preserve uncommitted changes and unique commits; consolidate and verify all tips
-  on remote `mahmoud` before deleting another local or remote branch. Never force-push or
-  rewrite history. `mahmoud` should be the GitHub default; retain the old default temporarily
-  if permissions prevent changing it and report the exact required GitHub setting.
+- Use `main` as the shared working branch for VOIC and track `origin/main`. Fetch before
+  integrating or pushing. Preserve uncommitted changes, unique commits and existing branch
+  references, including `mahmoud`. Fast-forward when possible. Review divergence before a
+  regular merge. Never force-push or rewrite shared history.
 - Do not start, stop, restart or modify unrelated projects' containers, databases or volumes.
   Never delete database volumes. Use a suitable existing MySQL only with a separate VOIC
   database/user. If provisioning needs administrator credentials, request local entry without
@@ -56,4 +55,4 @@ documentation. Work directly with Codex and the ordinary project documentation.
   commands. Do not reuse or reset an existing database/volume or expose local database ports.
 - Review staged files for secrets and unintended application or asset changes before committing.
 - Never commit local credentials, session exports, generated runtime state or private
-  environment files. Commit and push relevant work to `mahmoud` under the policy above.
+  environment files. Commit and push relevant work to `main` under the policy above.

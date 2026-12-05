@@ -1,9 +1,9 @@
 name: VOIC release verification
 on:
   push:
-    branches: [mahmoud]
+    branches: [main]
   pull_request:
-    branches: [mahmoud]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read

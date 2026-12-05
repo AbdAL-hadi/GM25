@@ -4,7 +4,8 @@ Current operational commands, seven-migration state, shared production limits an
 
 Decision date: 2026-11-23. This task authorizes the public read slice in
 [the catalog requirements](product-catalog.md); it does not authorize accounts, staff writes,
-inquiry submission or deployment. Native MySQL only; work remains on `mahmoud`.
+inquiry submission or deployment. The initial slice used native MySQL on `mahmoud`.
+Current team work follows the shared `main` branch in [the repository workflow](../AGENTS.md#workflow-and-verification).
 
 ## Storage and publication
 

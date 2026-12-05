@@ -29,7 +29,8 @@ See [authentication](../docs/authentication.md)
 for endpoints, CSRF, mail capture, SMTP settings and security/deployment limits.
 Arabic and English are the only product languages. Project rules: [project plan](../docs/project-plan.md).
 Schema, publication rules, API contracts, import and checks: [catalog implementation](../docs/catalog-implementation.md).
-All VOIC work stays on the permanent `mahmoud` branch; do not create feature/task branches.
+The team works on `main` and tracks `origin/main`. Fetch before integrating or pushing and
+preserve existing branch history. See [the repository workflow](../AGENTS.md#workflow-and-verification).
 The application and migrations have **no Docker dependency**. Their MySQL connection uses
 only `DB_*` environment settings. The chosen local setup (2026-11-23) is native MySQL
 Server on Windows, managed through the separate MySQL Workbench client. Do not use Docker

@@ -4,6 +4,12 @@ Original application baseline:
 `9c9c0310b74c3df34a10ad2828104bf9bc94e897` (`chore: import VOIC frontend baseline`).
 Repository: <https://github.com/Abo-AL-Yaseen/voic-platform>.
 
+## Shared working branch
+
+The team works on `main`, tracking `origin/main`. The MongoDB catalog foundation commit
+`1bb4a35` is in its history. GitHub verification follows pushes and pull requests targeting
+`main`. References to `mahmoud` below record the branch used at the time of each phase.
+
 ## MongoDB Atlas foundation and catalog reader — 2026-12-05
 
 The approved migration starts with an opt-in NestJS MongoDB client, versioned catalog schema
@@ -560,10 +566,10 @@ On 2026-11-23, from `frontend/`:
 These checks validate the maintenance change; they do not claim a live backend, production
 deployment, end-to-end browser coverage, capacity or legal/content approval.
 
-## Backend foundation verification and permanent branch
+## Historical backend foundation verification and branch
 
-All VOIC work now uses the permanent `mahmoud` branch. Feature/task branches must not be
-created. Prior branch tips and the current foundation are preserved through ordinary commits,
+At this milestone VOIC used `mahmoud` as its permanent working branch. Prior branch tips
+and the foundation were preserved through ordinary commits,
 without rewriting history. `mahmoud` is pushed with upstream `origin/mahmoud` and verified as
 the GitHub default branch. After verifying every old tip was an ancestor of remote `mahmoud`,
 local and remote `main`, `chore/spec-kit-setup` and `001-public-product-catalog` branch
