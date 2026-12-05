@@ -14,8 +14,9 @@ The team works on `main`, tracking `origin/main`. The MongoDB catalog foundation
 
 The approved migration starts with an opt-in NestJS MongoDB client, versioned catalog schema
 definitions and an internal reader. The public routes and existing workflows use the MySQL
-runtime. The install, verification commands and remaining migration work are documented in
-[MongoDB catalog phase one](mongodb-catalog.md). Earlier sections record the MySQL baseline.
+runtime. The second phase verified schema and transactions on `GM25_test`, then imported a
+read-only MySQL catalog snapshot and compared the two readers. The commands, actual rehearsal
+results and remaining work are in [the MongoDB catalog guide](mongodb-catalog.md).
 
 ## Customer email codes — 2026-11-29
 

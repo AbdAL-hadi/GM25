@@ -8,11 +8,74 @@ export const catalogCollections = {
   packages: "catalog_packages",
 } as const;
 
+export type CatalogCollections = Record<keyof typeof catalogCollections, string>;
+
+export function fixtureCollections(runId: string): CatalogCollections {
+  if (!/^[a-f0-9]{32}$/.test(runId)) throw new Error("Invalid catalog fixture run identifier");
+  return {
+    products: `${catalogCollections.products}_it_${runId}`,
+    terms: `${catalogCollections.terms}_it_${runId}`,
+    packages: `${catalogCollections.packages}_it_${runId}`,
+  };
+}
+
+export function requireCatalogTestDatabase(db: Db) {
+  if (!isCatalogTestDatabase(db.databaseName))
+    throw new Error("A separate catalog test database is required (GM25_test)");
+}
+
+export class CatalogOperationError extends Error {}
+
+export async function catalogOperation<T>(operation: string, work: () => Promise<T>): Promise<T> {
+  try {
+    return await work();
+  } catch (error) {
+    const code =
+      error && typeof error === "object" && "code" in error && typeof error.code === "number"
+        ? error.code
+        : undefined;
+    if (code === 13)
+      throw new CatalogOperationError(
+        `${operation} denied. The test account needs this privilege on GM25_test.`,
+      );
+    throw new CatalogOperationError(
+      `${operation} failed${code === undefined ? "" : ` (MongoDB code ${code})`}.`,
+    );
+  }
+}
+
+export async function inspectTestCatalog(db: Db, signal: AbortSignal, maxTimeMS: number) {
+  requireCatalogTestDatabase(db);
+  const existing = await catalogOperation("listCollections", () =>
+    db.listCollections({}, { nameOnly: true, signal }).toArray(),
+  );
+  const counts = await Promise.all(
+    Object.values(catalogCollections).map(async (name) => [
+      name,
+      existing.some((entry) => entry.name === name && entry.type === "collection")
+        ? await catalogOperation(`find ${name}`, () =>
+            db.collection(name).countDocuments({}, { maxTimeMS }),
+          )
+        : null,
+    ]),
+  );
+  return {
+    database: db.databaseName,
+    collections: existing.length,
+    documents: Object.fromEntries(counts),
+  };
+}
+
 function text(maxLength: number, nullable = false) {
   return { bsonType: nullable ? ["string", "null"] : "string", maxLength };
 }
 function shape(properties: Document, required = Object.keys(properties)) {
-  return { bsonType: "object", properties, required, additionalProperties: false };
+  return {
+    bsonType: "object",
+    properties,
+    ...(required.length ? { required } : {}),
+    additionalProperties: false,
+  };
 }
 const flag = { bsonType: "bool" };
 const integer = { bsonType: "int" };
@@ -110,21 +173,43 @@ export const catalogSchema: readonly {
   },
 ];
 
-export async function initializeTestCatalog(db: Db, signal: AbortSignal, maxTimeMS: number) {
-  if (!isCatalogTestDatabase(db.databaseName))
-    throw new Error("A separate catalog test database is required");
-  for (const { name, validator, indexes } of catalogSchema) {
+export async function initializeTestCatalog(
+  db: Db,
+  signal: AbortSignal,
+  maxTimeMS: number,
+  runId?: string,
+  created?: Set<string>,
+) {
+  requireCatalogTestDatabase(db);
+  const names = Object.values(runId === undefined ? catalogCollections : fixtureCollections(runId));
+  // Atlas tiers can reject operator filters in listCollections. Exact names are matched locally.
+  const existing = await catalogOperation("listCollections", () =>
+    db.listCollections({}, { nameOnly: false, signal }).toArray(),
+  );
+  const plan = catalogSchema.map((schema, index) => ({ ...schema, name: names[index]! }));
+  for (const { name, validator } of plan) {
+    const current = existing.find((entry) => entry.name === name);
+    if (
+      current &&
+      (current.type !== "collection" ||
+        !isDeepStrictEqual(current.options?.validator, validator) ||
+        (current.options?.validationLevel ?? "strict") !== "strict" ||
+        (current.options?.validationAction ?? "error") !== "error")
+    )
+      throw new CatalogOperationError(`Existing catalog validation differs for ${name}.`);
+  }
+  for (const { name, validator, indexes } of plan) {
     signal.throwIfAborted();
     const options = { validator, validationLevel: "strict", validationAction: "error" } as const;
-    const existing = await db.listCollections({ name }, { nameOnly: false, signal }).next();
-    if (!existing) await db.createCollection(name, { ...options, maxTimeMS });
-    else if (
-      existing.type !== "collection" ||
-      !isDeepStrictEqual(existing.options?.validator, validator) ||
-      existing.options?.validationLevel !== "strict" ||
-      existing.options?.validationAction !== "error"
-    )
-      throw new Error("Existing catalog validation differs from the schema");
-    await db.collection(name).createIndexes(indexes, { maxTimeMS });
+    if (!existing.some((entry) => entry.name === name)) {
+      await catalogOperation(`createCollection ${name}`, () =>
+        db.createCollection(name, { ...options, maxTimeMS }),
+      );
+      created?.add(name);
+    }
+    signal.throwIfAborted();
+    await catalogOperation(`createIndex ${name}`, () =>
+      db.collection(name).createIndexes(indexes, { maxTimeMS }),
+    );
   }
 }

@@ -59,8 +59,20 @@ test("MongoDB settings are opt-in and only accept the intended explicit database
     /MONGODB_TEST_URI/,
   );
   assert.equal(
-    testMongoSettings({ MONGODB_TEST_URI: "mongodb://127.0.0.1/voic_catalog_test_one" }).database,
-    "voic_catalog_test_one",
+    testMongoSettings({ MONGODB_TEST_URI: "mongodb://127.0.0.1/GM25_test" }).database,
+    "GM25_test",
+  );
+  assert.throws(
+    () => testMongoSettings({ MONGODB_TEST_URI: uri.replace("GM25", "gm25_test") }),
+    /GM25_test/,
+  );
+  assert.throws(
+    () => testMongoSettings({ MONGODB_TEST_URI: uri.replace("GM25", "voic_catalog_test_one") }),
+    /GM25_test/,
+  );
+  assert.throws(
+    () => testMongoSettings({ MONGODB_TEST_URI: uri.replace("GM25", "GM25_test?tls=false") }),
+    /GM25_test/,
   );
 });
 
@@ -88,7 +100,9 @@ test("connection is lazy, coalesces concurrent probes, allows retry and closes o
     connects = 0,
     closes = 0;
   const fakeClient = {
-    connect: async () => { connects++; },
+    connect: async () => {
+      connects++;
+    },
     db: (name: string) => {
       assert.equal(name, "GM25");
       return {
@@ -122,8 +136,13 @@ test("shutdown closes the client after a pending connection settles", async () =
   const steps: string[] = [];
   let finish: () => void = () => {};
   const fakeClient = {
-    connect: () => new Promise<void>((resolve) => { finish = resolve; }),
-    close: async () => { steps.push("closed"); },
+    connect: () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+    close: async () => {
+      steps.push("closed");
+    },
   } as unknown as MongoClient;
   const connection = new MongoConnection(atlasMongoSettings({ MONGODB_URI: uri }), fakeClient);
   const probing = connection.ping();

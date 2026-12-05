@@ -14,7 +14,11 @@ import type {
   CatalogTranslation,
   Locale,
 } from "./catalog.entities.js";
-import { catalogCollections } from "./mongo-catalog.schema.js";
+import {
+  catalogCollections,
+  fixtureCollections,
+  requireCatalogTestDatabase,
+} from "./mongo-catalog.schema.js";
 
 export type MongoCatalogProduct = CatalogSnapshot["rows"][number] & {
   translations: Partial<Record<Locale, Pick<CatalogTranslation, "published" | "fields">>>;
@@ -30,17 +34,30 @@ export class MongoCatalogReader implements CatalogReader {
   ) {}
 
   async read(): Promise<CatalogSnapshot> {
+    return this.readScope();
+  }
+
+  async readFixture(runId: string): Promise<CatalogSnapshot> {
+    return this.readScope(runId);
+  }
+
+  private async readScope(runId?: string): Promise<CatalogSnapshot> {
     return this.connection.run(async (db, client, signal, maxTimeMS) => {
-      const names = Object.values(catalogCollections);
-      const collections = await db
-        .listCollections({ name: { $in: names }, type: "collection" }, { nameOnly: true, signal })
-        .toArray();
-      if (collections.length !== names.length)
+      if (runId !== undefined) requireCatalogTestDatabase(db);
+      const collectionsByKind =
+        runId === undefined ? catalogCollections : fixtureCollections(runId);
+      const names = Object.values(collectionsByKind);
+      const collections = await db.listCollections({}, { nameOnly: true, signal }).toArray();
+      if (
+        !names.every((name) =>
+          collections.some((entry) => entry.type === "collection" && entry.name === name),
+        )
+      )
         throw new Error("MongoDB catalog schema is incomplete");
       return client.withSession({ snapshot: true }, async (session) => {
         const options = { session, signal, maxTimeMS };
         const products = await db
-          .collection<MongoCatalogProduct>(catalogCollections.products)
+          .collection<MongoCatalogProduct>(collectionsByKind.products)
           .find(
             {
               published: true,
@@ -54,11 +71,11 @@ export class MongoCatalogReader implements CatalogReader {
           )
           .toArray();
         const terms = await db
-          .collection<CatalogTerm>(catalogCollections.terms)
+          .collection<CatalogTerm>(collectionsByKind.terms)
           .find({ published: true }, { ...options, projection: { _id: 0 } })
           .toArray();
         const packages = await db
-          .collection<MongoCatalogPackage>(catalogCollections.packages)
+          .collection<MongoCatalogPackage>(collectionsByKind.packages)
           .find(
             { published: true },
             { ...options, projection: { _id: 0 }, sort: { position: 1, id: 1 } },

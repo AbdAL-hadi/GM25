@@ -222,12 +222,13 @@ export function mongoFixtureClient({ initialized = true } = {}) {
       return read(session);
     },
     db: (name: string) => {
-      assert.equal(name, "voic_catalog_test_fixture");
+      assert.equal(name, "GM25_test");
       return {
         listCollections: (_filter: Row, options: { signal: AbortSignal }) => {
           assert.ok(options.signal instanceof AbortSignal);
           return {
-            toArray: async () => (initialized ? [...tables.keys()].map((name) => ({ name })) : []),
+            toArray: async () =>
+              initialized ? [...tables.keys()].map((name) => ({ name, type: "collection" })) : [],
           };
         },
         collection: (collection: string) => ({

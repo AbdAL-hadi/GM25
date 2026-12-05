@@ -28,7 +28,7 @@ for (const nodeEnv of ["development", "production"] as const) {
   test(`MongoDB and MySQL readers preserve public catalog contracts in ${nodeEnv}`, async () => {
     const connection = new MongoConnection(
       testMongoSettings({
-        MONGODB_TEST_URI: "mongodb://127.0.0.1/voic_catalog_test_fixture",
+        MONGODB_TEST_URI: "mongodb://127.0.0.1/GM25_test",
       }),
       mongoFixtureClient(),
     );
@@ -114,7 +114,7 @@ test("catalog errors fail explicitly and schema initialization cannot touch GM25
   );
   const connection = new MongoConnection(
     testMongoSettings({
-      MONGODB_TEST_URI: "mongodb://127.0.0.1/voic_catalog_test_fixture",
+      MONGODB_TEST_URI: "mongodb://127.0.0.1/GM25_test",
     }),
     mongoFixtureClient({ initialized: false }),
   );
