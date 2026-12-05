@@ -8,8 +8,19 @@ import { ApiErrorFilter } from "./error.filter.js";
 import { AuthRateLimit } from "../auth/rate-limit.js";
 import { DatabaseService } from "../database/database.service.js";
 import { ServiceUnavailableException } from "@nestjs/common";
+import { serveFrontend } from "./frontend-assets.js";
 
-export function configureHttp(app: NestExpressApplication, env: Environment): void {
+type HttpEnvironment = Pick<Environment, "nodeEnv" | "trustProxy" | "corsOrigins" | "frontendDist">;
+export type HttpStorageGate = {
+  isReady(): Promise<boolean>;
+  take(scope: string, identity: string, limit: number, windowMs: number): Promise<void>;
+};
+
+export function configureHttp(
+  app: NestExpressApplication,
+  env: HttpEnvironment,
+  storageGate?: HttpStorageGate,
+): void {
   app.setGlobalPrefix("api/v1");
   app.getHttpAdapter().getInstance().disable("x-powered-by");
   app
@@ -39,21 +50,26 @@ export function configureHttp(app: NestExpressApplication, env: Environment): vo
       });
     next();
   });
+  app.use(helmet({ strictTransportSecurity: env.nodeEnv === "production" ? undefined : false }));
+  if (env.frontendDist)
+    serveFrontend(app, env.frontendDist);
   if (env.nodeEnv === "production") {
-    const limits = app.get(AuthRateLimit),
-      database = app.get(DatabaseService);
+    const limits = storageGate ? undefined : app.get(AuthRateLimit),
+      database = storageGate ? undefined : app.get(DatabaseService);
     app.use(async (req: express.Request, _res: express.Response, next: express.NextFunction) => {
-      if (/^\/api\/v1\/health\/(live|ready)$/.test(req.path)) return next();
+      if (!/^\/api\/v1(?:\/|$)/.test(req.path) || /^\/api\/v1\/health\/(live|ready)$/.test(req.path))
+        return next();
       try {
-        if (!(await database.isReady())) throw new ServiceUnavailableException();
-        await limits.take("http", req.ip || req.socket.remoteAddress || "unknown", 600, 60_000);
+        if (!(await (storageGate?.isReady() ?? database!.isReady())))
+          throw new ServiceUnavailableException();
+        await (storageGate?.take("http", req.ip || req.socket.remoteAddress || "unknown", 600, 60_000)
+          ?? limits!.take("http", req.ip || req.socket.remoteAddress || "unknown", 600, 60_000));
         next();
       } catch (error) {
         next(error);
       }
     });
   }
-  app.use(helmet({ strictTransportSecurity: env.nodeEnv === "production" ? undefined : false }));
   app.enableCors({
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],

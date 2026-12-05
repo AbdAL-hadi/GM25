@@ -14,7 +14,7 @@ export function isMailtrapSandbox(
     !config.smtpSecure
   );
 }
-export function authConfiguration(env: Environment, input = process.env) {
+export function authConfiguration(env: Pick<Environment, "nodeEnv" | "corsOrigins">, input = process.env) {
   const fail = () => {
     throw new ConfigurationError(
       "Invalid auth/mail configuration; check APP_URL and MAIL_*/SMTP_* settings.",

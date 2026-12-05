@@ -19,37 +19,34 @@ jobs:
         with:
           lfs: true
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 10.23.0
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: 22.20.0
-          cache: pnpm
+          node-version: 24.14.1
+          cache: npm
           cache-dependency-path: |
-            backend/pnpm-lock.yaml
-            frontend/pnpm-lock.yaml
+            backend/package-lock.json
+            frontend/package-lock.json
       - name: Install locked dependencies
         run: |
-          pnpm --dir backend install --frozen-lockfile
-          pnpm --dir frontend install --frozen-lockfile
+          npm --prefix backend ci
+          npm --prefix frontend ci
       - name: Unit, type, build and dependency checks
         run: |
-          pnpm --dir backend test
-          pnpm --dir backend typecheck
-          pnpm --dir backend build
-          pnpm --dir frontend test
-          pnpm --dir frontend typecheck
-          pnpm --dir frontend build
+          npm --prefix backend test
+          npm --prefix backend run typecheck
+          npm --prefix backend run build
+          npm --prefix frontend test
+          npm --prefix frontend run typecheck
+          npm --prefix frontend run build
           (cd frontend && node scripts/check-build.mjs)
-          pnpm --dir backend audit --audit-level low
-          pnpm --dir frontend audit --audit-level low
+          npm --prefix backend audit --audit-level=low
+          npm --prefix frontend audit --audit-level=low
       - name: Native MySQL and Chrome (no containers)
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y mysql-server mysql-client
           sudo systemctl start mysql
-          pnpm --dir frontend exec playwright install --with-deps chrome
+          (cd frontend && npx --no-install playwright install --with-deps chrome)
       - name: Real isolated journeys, production gates, bounded load and restore
         working-directory: backend
         run: node scripts/ci-native-release.mjs

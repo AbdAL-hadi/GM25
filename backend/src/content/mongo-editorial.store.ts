@@ -21,6 +21,7 @@ import {
   type CatalogCollections,
 } from "../catalog/mongo-catalog.schema.js";
 import { MongoConnection } from "../database/mongodb/connection.js";
+import { ATLAS_DATABASE, CATALOG_TEST_DATABASE } from "../database/mongodb/settings.js";
 import {
   inquiryJournalCollection,
   type InquiryJournalChange,
@@ -322,7 +323,9 @@ export class MongoEditorialStore {
 
   read<T>(work: (unit: EditorialUnit) => Promise<T>): Promise<T> {
     return this.connection.run(async (db, client, signal, maxTimeMS) => {
-      requireCatalogTestDatabase(db);
+      if (this.runId) requireCatalogTestDatabase(db);
+      else if (![ATLAS_DATABASE, CATALOG_TEST_DATABASE].includes(db.databaseName))
+        throw new ServiceUnavailableException();
       if (!this.runId) {
         const collections = await db.listCollections({}, { nameOnly: true, signal }).toArray();
         if (

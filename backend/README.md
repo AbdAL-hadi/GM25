@@ -1,5 +1,11 @@
 # VOIC backend foundation
 
+Current migration work uses Node 24.14.1 and npm with `package-lock.json`. Run
+`npm.cmd ci`, `npm.cmd test`, `npm.cmd run typecheck`, and `npm.cmd run build` from
+`backend/`. Older pnpm commands below record previous MySQL phases. See
+[migration status](../MONGODB_MIGRATION.md) before attempting a MongoDB-only start;
+public routes still require MySQL.
+
 [MongoDB Atlas catalog guide](../docs/mongodb-catalog.md) documents the internal reader,
 connection checks and the catalog rehearsal isolated in `GM25_test`. Public APIs and existing
 workflows use the MySQL setup below.

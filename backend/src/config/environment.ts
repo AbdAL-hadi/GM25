@@ -17,6 +17,7 @@ export type Environment = Readonly<{
   trustProxy: readonly string[];
   dbTls: boolean;
   dbTlsCa?: string;
+  frontendDist?: string;
 }>;
 
 export class ConfigurationError extends Error {}
@@ -59,6 +60,8 @@ export function validateEnvironment(input: NodeJS.ProcessEnv): Environment {
     (input.MEDIA_ROOT && !isAbsolute(input.MEDIA_ROOT))
   )
     errors.push("MEDIA_ROOT must be an explicit absolute persistent directory in production");
+  if (input.STATIC_FRONTEND_DIR && !isAbsolute(input.STATIC_FRONTEND_DIR))
+    errors.push("STATIC_FRONTEND_DIR must be an absolute directory");
   if (input.DB_TLS && !["true", "false"].includes(input.DB_TLS))
     errors.push("DB_TLS must be true or false");
   const dbTls = input.DB_TLS === "true";
@@ -134,6 +137,7 @@ export function validateEnvironment(input: NodeJS.ProcessEnv): Environment {
     trustProxy: Object.freeze(trustProxy),
     dbTls,
     dbTlsCa,
+    frontendDist: input.STATIC_FRONTEND_DIR || undefined,
   });
 }
 

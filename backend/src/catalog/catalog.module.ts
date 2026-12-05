@@ -1,6 +1,7 @@
 import { Controller, Get, Module, Param, Query } from "@nestjs/common";
 import { DatabaseModule } from "../database/database.module.js";
 import { MongoModule } from "../database/mongodb/mongodb.module.js";
+import { MongoRuntimeModule } from "../database/mongodb/runtime.module.js";
 import { PUBLIC_CATALOG_READER } from "./catalog-reader.js";
 import { CatalogService } from "./catalog.service.js";
 import { parseCatalogQuery } from "./catalog.query.js";
@@ -62,3 +63,16 @@ class CatalogController {
   exports: [MONGO_CATALOG],
 })
 export class CatalogModule {}
+
+/** Alternate complete catalog module for the MongoDB-only application graph. */
+@Module({
+  imports: [MongoRuntimeModule],
+  controllers: [CatalogController],
+  providers: [
+    CatalogService,
+    MongoCatalogReader,
+    { provide: PUBLIC_CATALOG_READER, useExisting: MongoCatalogReader },
+  ],
+  exports: [CatalogService],
+})
+export class MongoCatalogModule {}

@@ -22,10 +22,10 @@ documentation. Work directly with Codex and the ordinary project documentation.
   recipe associations, original assets, Alexandria fonts/license, and Git LFS attributes.
 - Do not infer that authentication, inquiries, staff permissions, or React Query hooks are
   integrated merely because their frontend screens or infrastructure exist.
-- Approved direction: migrate storage gradually to MongoDB Atlas within NestJS and TypeScript.
-  The internal MongoDB catalog reader is optional. Catalog rehearsal writes are limited to
-  `GM25_test`. Public routes and existing storage use MySQL with InnoDB and explicit TypeORM
-  migrations. See `docs/mongodb-catalog.md` and `backend/README.md` for the operator commands.
+- Approved target: GM25 on MongoDB Atlas only, with Mongoose for operational schemas and the
+  verified native driver for catalog/editorial operations. The internal MongoDB catalog reader
+  remains optional while public routes still use MySQL. Test writes are limited to `GM25_test`
+  until the complete migration passes. See `MONGODB_MIGRATION.md` for the current gates.
 - The existing local MySQL runtime uses native MySQL Server, managed through MySQL Workbench (a separate
   client). Configure connections through environment variables. Do not use Docker or modify
   containers/volumes for this setup; startup and migrations have no Docker dependency.
@@ -48,11 +48,11 @@ documentation. Work directly with Codex and the ordinary project documentation.
 - Keep requirements and plans aligned with actual decisions; do not treat a proposed feature
   as authorization to implement it. Record approved decisions in ordinary Markdown under `docs/`.
 - Run relevant established checks and record what was actually tested. Frontend checks are
-  `pnpm.cmd test`, `pnpm.cmd typecheck`, and `pnpm.cmd build` from `frontend/`; do not install or upgrade its
+  `npm.cmd test`, `npm.cmd run typecheck`, and `npm.cmd run build` from `frontend/`; do not install or upgrade its
   dependencies for documentation/tooling-only work.
-- Backend checks from `backend/`: `pnpm.cmd test`, `pnpm.cmd typecheck`, and `pnpm.cmd build`.
+- Backend checks from `backend/`: `npm.cmd test`, `npm.cmd run typecheck`, and `npm.cmd run build`.
   Run database verification only against an explicitly disposable database using the documented
   commands. Do not reuse or reset an existing database/volume or expose local database ports.
 - Review staged files for secrets and unintended application or asset changes before committing.
 - Never commit local credentials, session exports, generated runtime state or private
-  environment files. Commit and push relevant work to `main` under the policy above.
+  environment files. Follow the shared-branch policy above for approved commits and pushes.

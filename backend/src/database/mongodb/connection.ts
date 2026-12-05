@@ -29,6 +29,7 @@ export class MongoConnection implements OnApplicationShutdown {
   constructor(
     private readonly settings: MongoSettings | undefined,
     private readonly client = settings && createMongoClient(settings),
+    private readonly ownsClient = true,
   ) {}
 
   async run<T>(
@@ -72,6 +73,6 @@ export class MongoConnection implements OnApplicationShutdown {
 
   private async close(): Promise<void> {
     await this.connected?.catch(() => undefined);
-    await this.client?.close();
+    if (this.ownsClient) await this.client?.close();
   }
 }

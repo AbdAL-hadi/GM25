@@ -43,6 +43,7 @@ test("required configuration fails clearly without including supplied secrets", 
     { DB_TLS: "false-unsafe" },
     { DB_TLS_CA_FILE: "missing-private-ca-sentinel" },
     { MEDIA_ROOT: "relative-unsafe-root" },
+    { STATIC_FRONTEND_DIR: "relative-unsafe-frontend" },
   ]) {
     assert.throws(
       () => validateEnvironment({ ...validEnvironment, ...patch }),

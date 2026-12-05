@@ -1,14 +1,7 @@
 import { Column, Entity, PrimaryColumn } from "typeorm";
-export const submittedStatuses = [
-  "submitted",
-  "under_review",
-  "awaiting_customer",
-  "responded",
-  "closed",
-  "cancelled",
-] as const;
-export type SubmittedStatus = (typeof submittedStatuses)[number];
-export type InquiryStatus = "draft" | SubmittedStatus;
+import type { InquiryStatus, SubmittedStatus } from "./workflow.status.js";
+export { submittedStatuses } from "./workflow.status.js";
+export type { InquiryStatus, SubmittedStatus } from "./workflow.status.js";
 @Entity("inquiry_actions")
 export class InquiryAction {
   @PrimaryColumn({ type: "varchar", length: 36 }) id!: string;
