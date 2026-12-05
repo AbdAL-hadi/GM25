@@ -147,6 +147,14 @@ try {
     try {
       const failure = JSON.parse(fs.readFileSync(diagnosticFile, "utf8"));
       const location = /check-content\.mjs:(\d+):(\d+)/.exec(failure.frame ?? "");
+      const ui = fs.existsSync(".tmp/auth-ui-failure.json")
+        ? JSON.parse(fs.readFileSync(".tmp/auth-ui-failure.json", "utf8"))
+        : null;
+      const uiLocation = /auth-flow\.mjs:(\d+):(\d+)/.exec(ui?.frame ?? "");
+      const uiStep = [
+        "initial", "registration", "profile", "recovery", "security",
+        "staff role redirect", "pending failure and token states",
+      ].includes(ui?.step) ? ui.step : null;
       const endpoint = /^\/[a-zA-Z0-9/_-]+$/.test(failure.http?.url ?? "")
         ? failure.http.url
         : null;
@@ -156,6 +164,8 @@ try {
           kind: typeof failure.kind === "string" ? failure.kind : null,
           test: [
             location ? `check-content.mjs:${location[1]}:${location[2]}` : null,
+            uiLocation ? `auth-flow.mjs:${uiLocation[1]}:${uiLocation[2]}` : null,
+            uiStep,
             endpoint,
           ]
             .filter(Boolean)

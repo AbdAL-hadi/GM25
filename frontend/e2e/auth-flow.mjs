@@ -452,6 +452,10 @@ export async function runAuthUi({
       JSON.stringify({
         step,
         detail,
+        frame: error?.stack
+          ?.split("\n")
+          .find((line) => line.includes("auth-flow.mjs:"))
+          ?.trim(),
         body: await debugPage
           ?.locator("body")
           .innerText()
