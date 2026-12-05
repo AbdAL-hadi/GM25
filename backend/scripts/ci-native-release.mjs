@@ -138,6 +138,40 @@ try {
   );
   console.log("PASS: isolated native CI release suite, restore and runtime audit grants.");
 } catch {
+  // The disposable verifier keeps detailed failures locally. Emit only a fixed,
+  // non-sensitive subset so CI can identify the failing assertion.
+  const diagnosticFile = fs.existsSync(".tmp/content-api-failure.json")
+    ? ".tmp/content-api-failure.json"
+    : ".tmp/auth-failure.json";
+  if (fs.existsSync(diagnosticFile)) {
+    try {
+      const failure = JSON.parse(fs.readFileSync(diagnosticFile, "utf8"));
+      const location = /check-content\.mjs:(\d+):(\d+)/.exec(failure.frame ?? "");
+      const endpoint = /^\/[a-zA-Z0-9/_-]+$/.test(failure.http?.url ?? "")
+        ? failure.http.url
+        : null;
+      console.error(
+        JSON.stringify({
+          stage: typeof failure.stage === "string" ? failure.stage : null,
+          kind: typeof failure.kind === "string" ? failure.kind : null,
+          test: [
+            location ? `check-content.mjs:${location[1]}:${location[2]}` : null,
+            endpoint,
+          ]
+            .filter(Boolean)
+            .join(" ") || null,
+          httpActual: Number.isInteger(failure.http?.status) ? failure.http.status : null,
+          httpExpected: Array.isArray(failure.http?.expected)
+            ? failure.http.expected.filter(Number.isInteger)
+            : Number.isInteger(failure.http?.expected)
+              ? failure.http.expected
+              : null,
+        }),
+      );
+    } catch {
+      console.error("CI safe diagnostic record could not be read.");
+    }
+  }
   console.error(
     "Native CI release verification failed. Inspect safe stage records; no credentials or SQL are logged.",
   );
