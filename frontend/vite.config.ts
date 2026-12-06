@@ -8,6 +8,8 @@ import siteConfiguration from "./.figma/make/site.json";
 
 // Vite config — https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
+  if (process.env.GM25_RENDER_PREVIEW === "true" && process.env.VITE_API_BASE_URL)
+    throw new Error("Render preview requires same-origin API; remove VITE_API_BASE_URL");
   // .figma/make/deploy-preview passes `--mode development` for cached-preview builds.
   const emitSourcemaps = mode === "development";
 

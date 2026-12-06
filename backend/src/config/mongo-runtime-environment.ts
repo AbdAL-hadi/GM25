@@ -14,6 +14,7 @@ export type MongoRuntimeEnvironment = Readonly<{
   corsOrigins: readonly string[];
   trustProxy: readonly string[];
   frontendDist?: string;
+  readOnlyPreview?: boolean;
   mongo: MongoSettings;
 }>;
 
@@ -53,10 +54,15 @@ export function validateMongoRuntimeEnvironment(input: NodeJS.ProcessEnv): Mongo
   const target = input.MONGODB_RUNTIME_TARGET ?? "GM25";
   if (target !== "GM25" && target !== "GM25_test") fail("MONGODB_RUNTIME_TARGET");
   if (target === "GM25_test" && nodeEnv !== "test") fail("MONGODB_RUNTIME_TARGET");
+  const readOnlyPreview = input.GM25_RENDER_PREVIEW === "true";
+  if (input.GM25_RENDER_PREVIEW !== undefined && !["true", "false"].includes(input.GM25_RENDER_PREVIEW))
+    fail("GM25_RENDER_PREVIEW");
+  if (readOnlyPreview && (nodeEnv !== "production" || target !== "GM25" ||
+    input.MONGODB_RUNTIME_TARGET !== "GM25")) fail("GM25_RENDER_PREVIEW");
   const mongo = target === "GM25_test" ? testMongoSettings(input) : atlasMongoSettings(input);
   return Object.freeze({
     nodeEnv, host, port, corsOrigins: Object.freeze([...new Set(corsOrigins)]),
-    trustProxy: Object.freeze(trustProxy), frontendDist, mongo,
+    trustProxy: Object.freeze(trustProxy), frontendDist, mongo, readOnlyPreview,
   });
 }
 

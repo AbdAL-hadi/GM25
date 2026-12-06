@@ -1,19 +1,36 @@
-import { Controller, Get, Header, Module, ServiceUnavailableException } from "@nestjs/common";
+import { Controller, Get, Header, Inject, Module, ServiceUnavailableException } from "@nestjs/common";
+import { ENVIRONMENT } from "../config/configuration.module.js";
+import type { MongoRuntimeEnvironment } from "../config/mongo-runtime-environment.js";
 import { MongoConnection } from "../database/mongodb/connection.js";
 import { MongoRuntimeModule } from "../database/mongodb/runtime.module.js";
 import { catalogCollections } from "../catalog/mongo-catalog.schema.js";
 import { editorialCollections } from "../content/mongo-editorial.schema.js";
 import { operationalSchemas } from "../database/mongodb/operational-schema.js";
 
-const requiredCollections = [
+const publicCollections = [
   ...Object.values(catalogCollections),
   ...Object.values(editorialCollections),
+];
+const requiredCollections = [
+  ...publicCollections,
   ...operationalSchemas.map((schema) => schema.name),
 ];
 
+export async function mongoSchemaReady(connection: MongoConnection, readOnlyPreview = false) {
+  await connection.ping();
+  await connection.run(async (db, _client, signal) => {
+    const present = new Set((await db.listCollections({}, { nameOnly: true, signal }).toArray())
+      .filter((item) => item.type === "collection").map((item) => item.name));
+    if ((readOnlyPreview ? publicCollections : requiredCollections)
+      .some((name) => !present.has(name)))
+      throw new Error("MongoDB runtime schema is incomplete");
+  });
+}
+
 @Controller("health")
 class MongoHealthController {
-  constructor(private readonly connection: MongoConnection) {}
+  constructor(private readonly connection: MongoConnection,
+    @Inject(ENVIRONMENT) private readonly environment: MongoRuntimeEnvironment) {}
 
   @Get("live")
   @Header("Cache-Control", "no-store")
@@ -23,13 +40,7 @@ class MongoHealthController {
   @Header("Cache-Control", "no-store")
   async ready() {
     try {
-      await this.connection.run(async (db, _client, signal) => {
-        await db.command({ ping: 1 }, { signal });
-        const present = new Set((await db.listCollections({}, { nameOnly: true, signal }).toArray())
-          .filter((item) => item.type === "collection").map((item) => item.name));
-        if (requiredCollections.some((name) => !present.has(name)))
-          throw new Error("MongoDB runtime schema is incomplete");
-      });
+      await mongoSchemaReady(this.connection, this.environment.readOnlyPreview);
     }
     catch { throw new ServiceUnavailableException(); }
     return { status: "ok" };

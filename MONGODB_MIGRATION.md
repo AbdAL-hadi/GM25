@@ -1,6 +1,8 @@
 # GM25 MongoDB migration status
 
-The requested target is a single NestJS service backed only by a dedicated GM25 Atlas database. This migration is in progress. The current public API still uses MySQL; do not deploy it as a MongoDB-only service or remove the MySQL source yet.
+The requested target is a single NestJS service backed only by GM25 Atlas. This migration is in progress. The original full public API still uses MySQL. A separate, read-only MongoDB Render preview entrypoint now serves React and implemented public GET endpoints without loading MySQL. It explicitly rejects account, inquiry, staff and all write routes. See [DEPLOYMENT.md](DEPLOYMENT.md) for the exact existing-service commands and settings. It is not a full MongoDB cutover.
+
+A read-only check of GM25 found zero collections. The preview therefore starts and serves the React shell, but data readiness and public catalog/content requests return 503 until a separately reviewed public-data transfer supplies the required collections and records. The deployment preparation made no GM25 writes and did not reuse GM25_test fixtures.
 
 ## Latest executable runtime slice
 

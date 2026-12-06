@@ -14,6 +14,7 @@ type HttpEnvironment = Pick<Environment, "nodeEnv" | "trustProxy" | "corsOrigins
 export type HttpStorageGate = {
   isReady(): Promise<boolean>;
   take(scope: string, identity: string, limit: number, windowMs: number): Promise<void>;
+  shouldCheck?(request: express.Request): boolean;
 };
 
 export function configureHttp(
@@ -57,7 +58,8 @@ export function configureHttp(
     const limits = storageGate ? undefined : app.get(AuthRateLimit),
       database = storageGate ? undefined : app.get(DatabaseService);
     app.use(async (req: express.Request, _res: express.Response, next: express.NextFunction) => {
-      if (!/^\/api\/v1(?:\/|$)/.test(req.path) || /^\/api\/v1\/health\/(live|ready)$/.test(req.path))
+      if (!/^\/api\/v1(?:\/|$)/.test(req.path) || /^\/api\/v1\/health\/(live|ready)$/.test(req.path) ||
+        storageGate?.shouldCheck?.(req) === false)
         return next();
       try {
         if (!(await (storageGate?.isReady() ?? database!.isReady())))

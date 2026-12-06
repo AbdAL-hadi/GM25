@@ -15,6 +15,14 @@ test("MongoDB runtime configuration starts without any MySQL settings", () => {
   assert.equal(env.mongo.database, "GM25");
   assert.equal(env.port, 10000);
   assert.equal("dbHost" in env, false);
+  const preview = validateMongoRuntimeEnvironment({ ...input,
+    MONGODB_RUNTIME_TARGET: "GM25", GM25_RENDER_PREVIEW: "true" });
+  assert.equal(preview.readOnlyPreview, true);
+  assert.throws(() => validateMongoRuntimeEnvironment({ ...input,
+    GM25_RENDER_PREVIEW: "true" }), /GM25_RENDER_PREVIEW/);
+  assert.throws(() => validateMongoRuntimeEnvironment({ ...input,
+    MONGODB_RUNTIME_TARGET: "GM25_test", GM25_RENDER_PREVIEW: "true" }),
+    /MONGODB_RUNTIME_TARGET|GM25_RENDER_PREVIEW/);
   assert.throws(() => validateMongoRuntimeEnvironment({ ...input, MONGODB_URI: "secret-invalid-uri" }),
     (error: unknown) => error instanceof Error && !error.message.includes("secret-invalid-uri"));
   assert.throws(() => validateMongoRuntimeEnvironment({ ...input, TRUST_PROXY_CIDRS: "" }),

@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.test.json --noEmit",
     "start": "node dist/main.js",
     "start:mongo:preview": "node dist/main.mongo-preview.js",
+    "start:mongo:render-preview": "node dist/main.mongo-render-preview.js",
     "start:dev": "npm run build && node --watch dist/main.js",
     "test": "tsc -p tsconfig.test.json && node --test .test-dist/test/*.test.js",
     "mongodb:ping": "tsc -p tsconfig.json --outDir .tmp/mongodb-tools && node .tmp/mongodb-tools/database/mongodb/manage.js ping",
