@@ -21,6 +21,18 @@ read-only source snapshot still has 22 tables, 204 rows and the same fingerprint
 import. Private accounts, sessions, inquiries, protected routes and production writes have not
 been cut over. Commands and verification are in [DEPLOYMENT.md](../DEPLOYMENT.md).
 
+## MongoDB customer authentication preparation — 2026-12-06
+
+The existing MongoDB identity, email-code, session and rate-limit modules are connected to an
+opt-in customer-only variant of the single-service NestJS runtime. The live Render flag remains
+off, so public behavior is unchanged. Real GM25_test HTTP and Arabic/English browser journeys
+passed using isolated, cleaned test collections. An approved additive phase 1.1 change created
+seven empty customer collections and 15 indexes in GM25 after a checksummed backup and dry-run;
+the 170 public records and completion marker were unchanged. Real email delivery, verified
+Render proxy trust and a lossless cross-database recovery plan for new account writes remain
+activation gates. See
+[the customer authentication guide](mongodb-customer-auth.md).
+
 ## MongoDB Atlas foundation and catalog reader — 2026-12-05
 
 The approved migration starts with an opt-in NestJS MongoDB client, versioned catalog schema

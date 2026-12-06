@@ -31,6 +31,12 @@ Use Render's supplied `PORT` (normally `10000`); do not point the browser to por
 
 This entrypoint exposes **GET/HEAD** for catalog products, filters, search, related/lookup, public recipes/pages/media, and health. All write methods and `auth`, `account`, `staff`, and `staff-security` paths return JSON `503 PREVIEW_UNAVAILABLE`. Unknown public paths retain JSON 404. It imports no TypeORM/MySQL provider, account writer, email sender, MFA store, inquiry writer, or editorial writer. It never creates collections or seeds records at startup. The original MySQL `npm run start` and isolated `GM25_test` test process remain separate.
 
+Customer account routes have a separate, disabled-by-default MongoDB runtime variant. The
+deployed configuration remains read-only. Seven empty authentication collections and 15 indexes
+were initialized explicitly in GM25 after a checksum-protected backup and dry-run; the 170
+public records were unchanged. The schema plan, Atlas test results and activation gates are in
+[the customer authentication guide](docs/mongodb-customer-auth.md).
+
 **Public data gate:** the original readiness failure was caused by missing collections and data: local Atlas ping and a role check succeeded, but `GM25` had zero collections. The approved public import created ten validated collections and 25 indexes, imported 170 actual MySQL records, verified every record and relationship, then created a `public_import_state` completion marker. The marker is required for preview readiness; a partial import cannot make the public API ready. Startup never initializes collections or data automatically.
 
 The imported catalog and editorial records retain `approvalScope=development`. This explicitly marked **read-only preview** displays their published revisions in Arabic and English; it does not change the approval flags or authorize production publication. The normal production reader still requires `approved`. No private accounts, sessions, MFA state, inquiries or `GM25_test` fixtures were imported. All 26 media records refer to original `/assets/...` files; their built bytes and SHA-256 values matched the MySQL source scan. No uploaded media file existed in this source.

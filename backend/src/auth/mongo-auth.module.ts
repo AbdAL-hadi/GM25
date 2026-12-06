@@ -38,6 +38,7 @@ export class MongoAuthService {
     @Inject(AUTH_CONFIG) private readonly config: AuthConfig,
     @Optional() private readonly limitsCollection = "operational_rate_limits",
     @Optional() private readonly factorsCollection = "staff_mfa_factors",
+    private readonly customerOnly = false,
   ) {
     this.cookieName = config.production ? "__Host-voic_session" : "voic_session";
   }
@@ -55,6 +56,8 @@ export class MongoAuthService {
       .filter((value) => value.startsWith(`${this.cookieName}=`));
     const token = raw?.length === 1 ? raw[0]!.slice(this.cookieName.length + 1) : "";
     if (/^[a-f0-9]{64}$/.test(token)) req.auth = await this.identity.resolve(token) ?? undefined;
+    if (this.customerOnly && req.auth?.user && req.auth.user.role !== "customer")
+      throw new ForbiddenException();
     req.sessionExpired = !!raw?.length && !req.auth;
     if (!["GET", "HEAD", "OPTIONS"].includes(req.method)) {
       const supplied = req.get("X-CSRF-Token") || "";
@@ -151,7 +154,7 @@ export class MongoAuthService {
 
   async login(req: MongoAuthRequest, res: Response, dto: LoginDto) {
     const next = await this.identity.login(dto.email, dto.password, ip(req),
-      req.auth?.session.tokenHash);
+      req.auth?.session.tokenHash, this.customerOnly);
     this.cookie(res, next.token, next.maxAge);
     req.auth = next;
     return this.sessionView(next);
@@ -294,7 +297,15 @@ class MongoAuthController {
 @Module({
   imports: [MongoRuntimeModule, MongoIdentityCoreModule, MongoEmailCodeCoreModule],
   controllers: [MongoAuthController],
-  providers: [MongoAuthService, MongoAuthBoundary,
+  providers: [
+    { provide: MongoAuthService,
+      inject: [MongoIdentityStore, MongoEmailCodeStore, MongoConnection, AUTH_CONFIG, ENVIRONMENT],
+      useFactory: (identity: MongoIdentityStore, codes: MongoEmailCodeStore,
+        connection: MongoConnection, config: AuthConfig, environment: MongoRuntimeEnvironment) =>
+        new MongoAuthService(identity, codes, connection, config,
+          "operational_rate_limits", "staff_mfa_factors", !!environment.customerAuth),
+    },
+    MongoAuthBoundary,
     { provide: AUTH_CONFIG, inject: [ENVIRONMENT],
       useFactory: (environment: MongoRuntimeEnvironment) => authConfiguration(environment) }],
   exports: [MongoAuthService, AUTH_CONFIG],

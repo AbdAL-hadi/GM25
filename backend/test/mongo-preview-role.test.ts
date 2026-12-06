@@ -14,6 +14,9 @@ function connection(database: string, roles: unknown): MongoConnection {
 test("Render preview accepts only a single role scoped to GM25", async () => {
   await verifyPreviewRole(connection("GM25", [{ db: "GM25", role: "readWrite" }]));
   await verifyPreviewRole(connection("GM25", [{ db: "GM25", role: "read" }]));
+  await verifyPreviewRole(connection("GM25", [{ db: "GM25", role: "readWrite" }]), true);
+  await assert.rejects(verifyPreviewRole(connection("GM25",
+    [{ db: "GM25", role: "read" }]), true), /readWrite credentials/);
   for (const roles of [[], [{ db: "admin", role: "root" }],
     [{ db: "GM25_test", role: "readWrite" }],
     [{ db: "GM25", role: "readWrite" }, { db: "GM25_test", role: "read" }]])

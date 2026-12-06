@@ -7,6 +7,7 @@ import { catalogCollections } from "../catalog/mongo-catalog.schema.js";
 import { editorialCollections } from "../content/mongo-editorial.schema.js";
 import { operationalSchemas } from "../database/mongodb/operational-schema.js";
 import { publicImportStateCollection } from "../database/mongodb/public-import-state.js";
+import { customerAuthCollectionNames } from "../database/mongodb/customer-auth-schema.js";
 
 const publicCollections = [
   ...Object.values(catalogCollections),
@@ -18,12 +19,14 @@ const requiredCollections = [
   ...operationalSchemas.map((schema) => schema.name),
 ];
 
-export async function mongoSchemaReady(connection: MongoConnection, readOnlyPreview = false) {
+export async function mongoSchemaReady(connection: MongoConnection, readOnlyPreview = false,
+  customerAuth = false) {
   await connection.ping();
   await connection.run(async (db, _client, signal) => {
     const present = new Set((await db.listCollections({}, { nameOnly: true, signal }).toArray())
       .filter((item) => item.type === "collection").map((item) => item.name));
-    if ((readOnlyPreview ? previewCollections : requiredCollections)
+    if ((readOnlyPreview ? [...previewCollections,
+      ...(customerAuth ? customerAuthCollectionNames : [])] : requiredCollections)
       .some((name) => !present.has(name)))
       throw new Error("MongoDB runtime schema is incomplete");
     if (readOnlyPreview && !(await db.collection<{ _id: string }>(publicImportStateCollection)
@@ -45,7 +48,8 @@ class MongoHealthController {
   @Header("Cache-Control", "no-store")
   async ready() {
     try {
-      await mongoSchemaReady(this.connection, this.environment.readOnlyPreview);
+      await mongoSchemaReady(this.connection, this.environment.readOnlyPreview,
+        this.environment.customerAuth);
     }
     catch { throw new ServiceUnavailableException(); }
     return { status: "ok" };

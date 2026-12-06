@@ -28,7 +28,7 @@ export type MongoActionToken = {
   expiresAt: Date; consumedAt: Date | null;
 };
 
-/** Shared Mongoose-backed identity primitives. Controllers remain on MySQL until email/MFA are ported. */
+/** Shared Mongoose-backed identity primitives for the isolated customer runtime. */
 export class MongoIdentityStore {
   private readonly dummyHash = argon2.hash(randomBytes(32), passwordOptions);
   constructor(
@@ -105,7 +105,8 @@ export class MongoIdentityStore {
     return { token, maxAge, session: record, user };
   }
 
-  async login(emailInput: string, password: string, ip: string, previousHash?: string) {
+  async login(emailInput: string, password: string, ip: string, previousHash?: string,
+    customerOnly = false) {
     const email = emailInput.trim().toLowerCase();
     await this.limit("login:ip", ip, 30);
     await this.limit("login:email", email, 10);
@@ -115,6 +116,7 @@ export class MongoIdentityStore {
       throw new UnauthorizedException();
     }
     if (!(await argon2.verify(user.passwordHash, password))) throw new UnauthorizedException();
+    if (customerOnly && user.role !== "customer") throw new UnauthorizedException();
     if (user.suspendedAt) throw new UnauthorizedException();
     return this.newSession(user, previousHash);
   }

@@ -18,6 +18,16 @@ test("MongoDB runtime configuration starts without any MySQL settings", () => {
   const preview = validateMongoRuntimeEnvironment({ ...input,
     MONGODB_RUNTIME_TARGET: "GM25", GM25_RENDER_PREVIEW: "true" });
   assert.equal(preview.readOnlyPreview, true);
+  assert.equal(preview.customerAuth, false);
+  const customer = validateMongoRuntimeEnvironment({ ...input,
+    MONGODB_RUNTIME_TARGET: "GM25", GM25_RENDER_PREVIEW: "true",
+    GM25_CUSTOMER_AUTH: "true" });
+  assert.equal(customer.customerAuth, true);
+  assert.throws(() => validateMongoRuntimeEnvironment({ ...input,
+    GM25_CUSTOMER_AUTH: "true" }), /GM25_CUSTOMER_AUTH/);
+  assert.throws(() => validateMongoRuntimeEnvironment({ ...input,
+    MONGODB_RUNTIME_TARGET: "GM25", GM25_RENDER_PREVIEW: "true",
+    GM25_CUSTOMER_AUTH: "yes" }), /GM25_CUSTOMER_AUTH/);
   assert.throws(() => validateMongoRuntimeEnvironment({ ...input,
     GM25_RENDER_PREVIEW: "true" }), /GM25_RENDER_PREVIEW/);
   assert.throws(() => validateMongoRuntimeEnvironment({ ...input,
@@ -37,6 +47,12 @@ test("MongoDB runtime configuration starts without any MySQL settings", () => {
     MONGODB_TEST_URI: "mongodb+srv://test:placeholder@example.invalid/GM25_test",
   });
   assert.equal(testSettings.mongo.database, "GM25_test");
+  assert.equal(validateMongoRuntimeEnvironment({
+    NODE_ENV: "test", HOST: "127.0.0.1", PORT: "3000",
+    CORS_ORIGINS: "http://127.0.0.1:8443", MONGODB_RUNTIME_TARGET: "GM25_test",
+    MONGODB_TEST_URI: "mongodb+srv://test:placeholder@example.invalid/GM25_test",
+    GM25_CUSTOMER_AUTH: "true",
+  }).customerAuth, true);
   assert.throws(() => validateMongoRuntimeEnvironment({
     NODE_ENV: "test", HOST: "127.0.0.1", PORT: "3000",
     CORS_ORIGINS: "http://127.0.0.1:8443", MONGODB_RUNTIME_TARGET: "GM25_test",

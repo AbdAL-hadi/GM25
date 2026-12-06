@@ -110,7 +110,7 @@ export class MongoEmailCodeStore {
     const db = this.db();
     await takeMongoRateLimit(db, "email-code:send-ip", ip, 10, policy.windowMs, this.names.rateLimits);
     const id = randomBytes(32).toString("hex");
-    const code = generateEmailCode();
+    let code = generateEmailCode();
     const user = input.email
       ? await db.collection<MongoUser>(this.names.users).findOne({ email: input.email })
       : null;
@@ -144,6 +144,14 @@ export class MongoEmailCodeStore {
       if (sends >= policy.maxSends) throw new HttpException({ code: "EMAIL_CODE_SEND_LIMIT" }, 429);
       if (current.nextSendAt.getTime() > now.getTime())
         throw new HttpException({ code: "EMAIL_CODE_COOLDOWN" }, 429);
+      const old = current.activeId
+        ? await db.collection<Challenge>(this.names.codes)
+          .findOne({ id: current.activeId }, { session })
+        : null;
+      while (old && matchesEmailCode(old.verifier,
+        emailCodeMac(this.key, old.id, old.userId, old.purpose, code)))
+        code = generateEmailCode();
+      challenge.verifier = emailCodeMac(this.key, id, eligible?.id ?? null, purpose, code);
       const next: Limit = {
         ...current, windowStartedAt: fresh ? now : current.windowStartedAt,
         sends: sends + 1, failures, pendingId: id,
