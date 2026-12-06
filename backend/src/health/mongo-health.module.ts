@@ -6,11 +6,13 @@ import { MongoRuntimeModule } from "../database/mongodb/runtime.module.js";
 import { catalogCollections } from "../catalog/mongo-catalog.schema.js";
 import { editorialCollections } from "../content/mongo-editorial.schema.js";
 import { operationalSchemas } from "../database/mongodb/operational-schema.js";
+import { publicImportStateCollection } from "../database/mongodb/public-import-state.js";
 
 const publicCollections = [
   ...Object.values(catalogCollections),
   ...Object.values(editorialCollections),
 ];
+const previewCollections = [...publicCollections, publicImportStateCollection];
 const requiredCollections = [
   ...publicCollections,
   ...operationalSchemas.map((schema) => schema.name),
@@ -21,9 +23,12 @@ export async function mongoSchemaReady(connection: MongoConnection, readOnlyPrev
   await connection.run(async (db, _client, signal) => {
     const present = new Set((await db.listCollections({}, { nameOnly: true, signal }).toArray())
       .filter((item) => item.type === "collection").map((item) => item.name));
-    if ((readOnlyPreview ? publicCollections : requiredCollections)
+    if ((readOnlyPreview ? previewCollections : requiredCollections)
       .some((name) => !present.has(name)))
       throw new Error("MongoDB runtime schema is incomplete");
+    if (readOnlyPreview && !(await db.collection<{ _id: string }>(publicImportStateCollection)
+      .findOne({ _id: "current" }, { signal })))
+      throw new Error("MongoDB public import is incomplete");
   });
 }
 

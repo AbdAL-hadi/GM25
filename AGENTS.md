@@ -23,9 +23,10 @@ documentation. Work directly with Codex and the ordinary project documentation.
 - Do not infer that authentication, inquiries, staff permissions, or React Query hooks are
   integrated merely because their frontend screens or infrastructure exist.
 - Approved target: GM25 on MongoDB Atlas only, with Mongoose for operational schemas and the
-  verified native driver for catalog/editorial operations. The internal MongoDB catalog reader
-  remains optional while public routes still use MySQL. Test writes are limited to `GM25_test`
-  until the complete migration passes. See `MONGODB_MIGRATION.md` for the current gates.
+  verified native driver for catalog/editorial operations. The separately approved public-only
+  import into `GM25` is documented in `DEPLOYMENT.md`. Private and rehearsal writes remain
+  restricted to `GM25_test`; the read-only Render preview is not the complete API cutover.
+  See `MONGODB_MIGRATION.md` for the remaining gates.
 - The existing local MySQL runtime uses native MySQL Server, managed through MySQL Workbench (a separate
   client). Configure connections through environment variables. Do not use Docker or modify
   containers/volumes for this setup; startup and migrations have no Docker dependency.

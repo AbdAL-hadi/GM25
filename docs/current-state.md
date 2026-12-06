@@ -10,6 +10,17 @@ The team works on `main`, tracking `origin/main`. The MongoDB catalog foundation
 `1bb4a35` is in its history. GitHub verification follows pushes and pull requests targeting
 `main`. References to `mahmoud` below record the branch used at the time of each phase.
 
+## GM25 public preview import — 2026-12-06
+
+The approved public-only transfer imported 170 verified MySQL catalog, editorial and original
+media metadata records into `GM25` after a destination backup and dry-run. Ten validated public
+collections and 25 indexes were initialized explicitly. All 26 original built media files matched
+their saved byte hashes. A completion marker gates readiness, and the read-only Render preview
+can display development-scope published records without changing their approval flags. A fresh
+read-only source snapshot still has 22 tables, 204 rows and the same fingerprint as before the
+import. Private accounts, sessions, inquiries, protected routes and production writes have not
+been cut over. Commands and verification are in [DEPLOYMENT.md](../DEPLOYMENT.md).
+
 ## MongoDB Atlas foundation and catalog reader — 2026-12-05
 
 The approved migration starts with an opt-in NestJS MongoDB client, versioned catalog schema

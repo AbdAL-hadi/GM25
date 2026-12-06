@@ -8,6 +8,7 @@ import { Test } from "@nestjs/testing";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { catalogCollections } from "../src/catalog/mongo-catalog.schema.js";
 import { editorialCollections } from "../src/content/mongo-editorial.schema.js";
+import { publicImportStateCollection } from "../src/database/mongodb/public-import-state.js";
 import { MongoConnection } from "../src/database/mongodb/connection.js";
 import { configureMongoRenderPreview, previewRateLimiter } from
   "../src/http/configure-mongo-render-preview.js";
@@ -20,8 +21,10 @@ class ProductProbe {
 test("Render preview serves the SPA and public API, refuses protected paths, and only reads MongoDB", async () => {
   const directory = await mkdtemp(join(tmpdir(), "gm25-render-preview-"));
   await writeFile(join(directory, "index.html"), "<main>GM25 preview</main>");
-  const names = [...Object.values(catalogCollections), ...Object.values(editorialCollections)];
+  const names = [...Object.values(catalogCollections), ...Object.values(editorialCollections),
+    publicImportStateCollection];
   const operations: string[] = [];
+  let markerPresent = true;
   const connection = {
     ping: async () => { operations.push("ping"); },
     run: async (work: (db: any, client: any, signal: AbortSignal) => Promise<unknown>) =>
@@ -30,6 +33,7 @@ test("Render preview serves the SPA and public API, refuses protected paths, and
           operations.push("listCollections");
           return names.map((name) => ({ name, type: "collection" }));
         } }),
+        collection: () => ({ findOne: async () => markerPresent ? { _id: "current" } : null }),
       }, null, AbortSignal.timeout(1000)),
   };
   const env = {
@@ -61,7 +65,10 @@ test("Render preview serves the SPA and public API, refuses protected paths, and
     assert.equal(write.status, 503);
     assert.equal((await write.json() as { code: string }).code, "PREVIEW_UNAVAILABLE");
     assert.equal((await fetch(`${base}/api/v1/unknown`)).status, 404);
-    assert.deepEqual(operations, ["ping", "listCollections", "ping", "listCollections"]);
+    markerPresent = false;
+    assert.equal((await fetch(`${base}/api/v1/products`)).status, 503);
+    assert.ok(operations.length >= 6);
+    assert.ok(operations.every((operation) => ["ping", "listCollections"].includes(operation)));
   } finally {
     await app.close();
     await rm(directory, { recursive: true, force: true });

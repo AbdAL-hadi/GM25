@@ -19,22 +19,26 @@ class MongoPublicContentController {
 
   @Get("recipes")
   list(@Query() query: Record<string, unknown>) {
-    return this.store.publicDocs(this.environment.nodeEnv === "production", "recipes", query);
+    return this.store.publicDocs(this.environment.nodeEnv === "production" &&
+      !this.environment.readOnlyPreview, "recipes", query);
   }
 
   @Get("recipes/:id")
   recipe(@Param("id") id: string, @Query() query: Record<string, unknown>) {
-    return this.store.publicDocs(this.environment.nodeEnv === "production", "recipes", query, id);
+    return this.store.publicDocs(this.environment.nodeEnv === "production" &&
+      !this.environment.readOnlyPreview, "recipes", query, id);
   }
 
   @Get("content/:id")
   page(@Param("id") id: string, @Query() query: Record<string, unknown>) {
-    return this.store.publicDocs(this.environment.nodeEnv === "production", "pages", query, id);
+    return this.store.publicDocs(this.environment.nodeEnv === "production" &&
+      !this.environment.readOnlyPreview, "pages", query, id);
   }
 
   @Get("media/:file")
   async media(@Param("file") filename: string, @Res() response: Response) {
-    await this.store.publicMediaMetadata(this.environment.nodeEnv === "production", filename);
+    await this.store.publicMediaMetadata(this.environment.nodeEnv === "production" &&
+      !this.environment.readOnlyPreview, filename);
     const bytes = await this.connection.run((db) => new GridFsMediaStorage(db).get(filename));
     response.type("image/webp").send(bytes);
   }

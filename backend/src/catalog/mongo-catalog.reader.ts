@@ -30,7 +30,8 @@ export type MongoCatalogPackage = Omit<CatalogPackage, "amount"> & { amount: Dec
 export class MongoCatalogReader implements CatalogReader {
   constructor(
     private readonly connection: MongoConnection,
-    @Inject(ENVIRONMENT) private readonly env: Pick<Environment, "nodeEnv">,
+    @Inject(ENVIRONMENT) private readonly env: Pick<Environment, "nodeEnv"> &
+      { readOnlyPreview?: boolean },
   ) {}
 
   async read(): Promise<CatalogSnapshot> {
@@ -61,7 +62,8 @@ export class MongoCatalogReader implements CatalogReader {
           .find(
             {
               published: true,
-              approvalScope: { $in: catalogApprovalScopes(this.env.nodeEnv === "production") },
+              approvalScope: { $in: catalogApprovalScopes(
+                this.env.nodeEnv === "production" && !this.env.readOnlyPreview) },
             },
             {
               ...options,

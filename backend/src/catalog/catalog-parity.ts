@@ -36,10 +36,15 @@ export async function compareCatalogReaders(mysql: CatalogSnapshot, mongo: Catal
 
   const byKey = <T>(rows: T[], key: (row: T) => string) =>
     new Map(rows.map((row) => [key(row), row]));
+  const publicProducts = (rows: CatalogSnapshot["rows"]) => rows.map((row) => {
+    const copy = { ...row };
+    delete (copy as { privateNotes?: unknown }).privateNotes;
+    return copy;
+  });
   verify(
     "published products",
-    byKey(mysql.rows, (row) => row.id),
-    byKey(mongo.rows, (row) => row.id),
+    byKey(publicProducts(mysql.rows), (row) => row.id),
+    byKey(publicProducts(mongo.rows), (row) => row.id),
   );
   verify(
     "published terms",

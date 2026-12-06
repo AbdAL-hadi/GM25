@@ -31,9 +31,26 @@ Use Render's supplied `PORT` (normally `10000`); do not point the browser to por
 
 This entrypoint exposes **GET/HEAD** for catalog products, filters, search, related/lookup, public recipes/pages/media, and health. All write methods and `auth`, `account`, `staff`, and `staff-security` paths return JSON `503 PREVIEW_UNAVAILABLE`. Unknown public paths retain JSON 404. It imports no TypeORM/MySQL provider, account writer, email sender, MFA store, inquiry writer, or editorial writer. It never creates collections or seeds records at startup. The original MySQL `npm run start` and isolated `GM25_test` test process remain separate.
 
-**Current data gate:** a read-only inspection found `GM25` reachable with the expected `readWrite` role but **zero collections**. Thus the new process starts and serves React, while `/api/v1/health/ready` and MongoDB public data routes correctly return 503 until the public catalog/content schemas and approved source data are transferred. `/api/v1/health/live` is the Render process health check and can return 200 while data readiness is 503. Do not interpret a successful Render deploy as data migration or production approval. No collection, record, index, or media file was created in `GM25` by this preparation. A reviewed, explicit public-data import and record-level verification are the next gate; `GM25_test` fixtures cannot be treated as production data.
+**Public data gate:** the original readiness failure was caused by missing collections and data: local Atlas ping and a role check succeeded, but `GM25` had zero collections. The approved public import created ten validated collections and 25 indexes, imported 170 actual MySQL records, verified every record and relationship, then created a `public_import_state` completion marker. The marker is required for preview readiness; a partial import cannot make the public API ready. Startup never initializes collections or data automatically.
 
-Local acceptance already ran with production settings against `GM25` for read-only requests: `/` and a React route returned 200, `/api/v1/health/live` returned 200, and readiness/products returned 503 because the database is empty. `/api/v1/auth/session` returned the explicit preview 503. The process was stopped after the check. Set the Render commands and variables above on the **existing** service after the pushed commit, then verify the same URLs there. The current deployed Render settings were not changed by Git.
+The imported catalog and editorial records retain `approvalScope=development`. This explicitly marked **read-only preview** displays their published revisions in Arabic and English; it does not change the approval flags or authorize production publication. The normal production reader still requires `approved`. No private accounts, sessions, MFA state, inquiries or `GM25_test` fixtures were imported. All 26 media records refer to original `/assets/...` files; their built bytes and SHA-256 values matched the MySQL source scan. No uploaded media file existed in this source.
+
+The import used one consistent MySQL history snapshot and a separate full-source backup. The ignored local artifacts include a checksum-protected pre-write backup of the empty `GM25` destination, dry-run reports and record-level verification reports. The command is explicit, resumable and refuses divergent existing records. From `backend/`, the sequence is:
+
+```text
+npm run migration:snapshot
+npm run migration:verify-source -- .tmp/mysql-full-snapshot/<file>.ejson
+npm run mongodb:history -- export <32-hex-run-id>
+npm run mongodb:public -- backup <32-hex-run-id>
+npm run mongodb:public -- plan <32-hex-run-id>
+npm run mongodb:public -- schema <32-hex-run-id>
+npm run mongodb:public -- plan <32-hex-run-id>
+npm run mongodb:public -- apply <32-hex-run-id>
+npm run mongodb:public -- verify <32-hex-run-id>
+npm run mongodb:public -- activate <32-hex-run-id>
+```
+
+Actual source counts were 11 products, 23 terms, 14 packages, 35 content documents, 35 revisions, 26 media records and 26 media usages. The second `apply` inserted zero. Verification found zero relationship or record differences, 26 matching built media files, 478 development and 52 production catalog checks with zero differences, and 80 editorial public cases with zero differences. After activation, local production-mode Nest startup without any MySQL variables returned 200 for `/api/v1/health/ready`, products, featured products, `home`, `header`, `shared` and recipes in both languages. Product listing reported 11 total and recipes reported four. Online Render results must be checked separately after the updated code deploys.
 
 ## Full cutover after the migration gates
 
