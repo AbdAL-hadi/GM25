@@ -1,3 +1,4 @@
+import { KitchenEntry } from "./features/heritageKitchen/HeritageKitchen";
 import { usePublishedPage, useRecipes, useRecipe } from "./hooks/content/queries";
 import ContentStatus from "./components/ContentStatus";
 import { sizeLabel, packageLabel, productUseLabel } from "./utils/productLabels";
@@ -964,6 +965,7 @@ export function RecipesPage({ lang, go }: PageProps) {
           )}
         </p>
       </section>
+      <KitchenEntry lang={lang} go={go} />
       <div className="recipe-filters">
         <label>
           <span>{pick(lang, "ابحث عن وصفة", "Search recipes")}</span>

@@ -1,3 +1,5 @@
+import HeritageKitchen, { WeeklyTable } from "./features/heritageKitchen/HeritageKitchen";
+import { kitchenPath } from "./features/heritageKitchen/planner";
 import { queryClient } from "./services/queryClient";
 import { usePublishedPage } from "./hooks/content/queries";
 import ContentStatus from "./components/ContentStatus";
@@ -245,7 +247,7 @@ export default function App() {
         : path.startsWith("/products")
           ? t.products
           : path.startsWith("/recipes")
-            ? t.recipes
+            ? (path === kitchenPath ? pick(lang, "سفرة من نابلس", "A Table from Nablus") : t.recipes)
             : path === "/find-your-product"
               ? t.chooser
               : path === "/business"
@@ -407,6 +409,10 @@ export default function App() {
     page = <ContactPage lang={lang} go={go} search={url.search} />;
   } else if (path === "/recipes") {
     page = <RecipesPage lang={lang} go={go} search={url.search} />;
+  } else if (path === kitchenPath) {
+    const planParams = new URLSearchParams(url.search);
+    planParams.delete("lang");
+    page = <HeritageKitchen key={planParams.toString()} lang={lang} go={go} search={url.search} />;
   } else if (recipeMatch) {
     page = <RecipeRoutePage id={decodeRouteSegment(recipeMatch[1])} lang={lang} go={go} />;
   } else if (path === "/login") {
@@ -691,6 +697,7 @@ function HomePage({ lang, go }: { lang: Lang; go: (href: string) => void }) {
           ))}
         </div>
       </section>
+      <WeeklyTable lang={lang} go={go} />
       <section className="story-section section-pad" id="story">
         <div className="story-copy">
           <p className="eyebrow">{content.texts["text-20"][lang]}</p>

@@ -10,6 +10,16 @@ The team works on `main`, tracking `origin/main`. The MongoDB catalog foundation
 `1bb4a35` is in its history. GitHub verification follows pushes and pull requests targeting
 `main`. References to `mahmoud` below record the branch used at the time of each phase.
 
+## VOIC Heritage Kitchen — 2026-12-12
+
+The homepage highlights a rotating weekly table and From Our Kitchen links to the bilingual
+planner at `/recipes/heritage-kitchen`. Weekly rotation starts on Monday in Asia/Hebron.
+The frontend holds curated menu choices and explicit planning portions. Published recipe links
+retain the original batch quantities, and applicable catalog product links use existing slugs.
+Guests and the time budget change the eligible dishes and scaled shopping list. Saved tables
+stay in this browser and a shared URL carries the occasion, guest count, time and dish choices.
+The planner runs with the existing public read-only deployment.
+
 ## GM25 public preview import — 2026-12-06
 
 The approved public-only transfer imported 170 verified MySQL catalog, editorial and original
